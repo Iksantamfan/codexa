@@ -1,0 +1,571 @@
+export type Lesson = {
+  id: string;
+  title: string;
+  description: string;
+  objectives: string[];
+  minutes: number;
+};
+
+export type Path = {
+  id: string;
+  title: string;
+  tagline: string;
+  description: string;
+  level: string;
+  lessons: Lesson[];
+};
+
+export const PATHS: Path[] = [
+  {
+    id: "html",
+    title: "HTML",
+    tagline: "Struktur dan fondasi setiap halaman web.",
+    description:
+      "Pelajari cara menyusun halaman web dengan elemen HTML: dari struktur dokumen sampai form dan semantic HTML.",
+    level: "Pemula",
+    lessons: [
+      {
+        id: "pengenalan-html",
+        title: "Pengenalan HTML",
+        description:
+          "Apa itu HTML, kenapa setiap website membutuhkannya, dan bagaimana browser membaca sebuah halaman.",
+        objectives: [
+          "Menjelaskan peran HTML di dalam sebuah website",
+          "Membedakan HTML, CSS, dan JavaScript",
+          "Menyebutkan contoh elemen HTML yang sering dipakai",
+        ],
+        minutes: 10,
+      },
+      {
+        id: "struktur-dokumen",
+        title: "Struktur Dokumen HTML",
+        description:
+          "Kenali kerangka dasar dokumen HTML: doctype, html, head, dan body, serta fungsi masing-masing.",
+        objectives: [
+          "Menulis kerangka dasar dokumen HTML",
+          "Menjelaskan isi elemen head dan body",
+          "Mengetahui fungsi doctype",
+        ],
+        minutes: 12,
+      },
+      {
+        id: "elemen-dan-atribut",
+        title: "Elemen dan Atribut",
+        description:
+          "Elemen adalah unit pembangun HTML. Atribut memberi informasi tambahan pada elemen.",
+        objectives: [
+          "Menjelaskan struktur tag pembuka, isi, dan tag penutup",
+          "Menggunakan atribut seperti id dan class",
+          "Membedakan elemen kosong dan elemen berpasangan",
+        ],
+        minutes: 12,
+      },
+      {
+        id: "heading-dan-paragraf",
+        title: "Heading dan Paragraf",
+        description:
+          "Susun hierarki konten dengan heading h1 sampai h6 dan tulis teks dengan paragraf.",
+        objectives: [
+          "Memakai heading sesuai hierarki konten",
+          "Menulis paragraf dengan tag p",
+          "Mengetahui kapan memakai h1 dan kapan memakai h2",
+        ],
+        minutes: 10,
+      },
+      {
+        id: "link-dan-gambar",
+        title: "Link dan Gambar",
+        description:
+          "Hubungkan halaman dengan tag a dan tampilkan gambar dengan tag img beserta atribut alt.",
+        objectives: [
+          "Membuat link ke halaman lain dan ke bagian halaman",
+          "Menampilkan gambar dengan atribut src dan alt",
+          "Menulis teks alt yang membantu aksesibilitas",
+        ],
+        minutes: 14,
+      },
+      {
+        id: "list",
+        title: "List",
+        description:
+          "Susun daftar berurutan dengan ol, daftar tidak berurutan dengan ul, dan daftar definisi.",
+        objectives: [
+          "Membuat ordered list dan unordered list",
+          "Membuat list bersarang",
+          "Memilih jenis list yang sesuai dengan konten",
+        ],
+        minutes: 10,
+      },
+      {
+        id: "tabel",
+        title: "Tabel",
+        description:
+          "Tampilkan data tabular dengan table, baris tr, sel th dan td, serta caption.",
+        objectives: [
+          "Menyusun tabel dengan thead, tbody, dan tfoot",
+          "Membedakan sel header dan sel data",
+          "Menggabungkan sel dengan colspan dan rowspan",
+        ],
+        minutes: 14,
+      },
+      {
+        id: "form",
+        title: "Form",
+        description:
+          "Terima input dari pengguna dengan form, input, label, select, dan button.",
+        objectives: [
+          "Membuat form dengan label yang terhubung ke input",
+          "Memakai tipe input yang tepat untuk tiap data",
+          "Mengetahui fungsi atribut name dan method",
+        ],
+        minutes: 16,
+      },
+      {
+        id: "semantic-html",
+        title: "Semantic HTML",
+        description:
+          "Pakai elemen bermakna seperti header, nav, main, article, dan footer agar halaman mudah dibaca manusia dan mesin.",
+        objectives: [
+          "Menjelaskan manfaat semantic HTML",
+          "Memakai header, nav, main, section, article, dan footer",
+          "Menyusun layout halaman yang bermakna",
+        ],
+        minutes: 12,
+      },
+    ],
+  },
+  {
+    id: "css",
+    title: "CSS",
+    tagline: "Tampilan, layout, dan rasa dari sebuah halaman.",
+    description:
+      "Pelajari cara menata halaman web: selector, warna, box model, flexbox, grid, sampai desain responsif dan animasi.",
+    level: "Pemula",
+    lessons: [
+      {
+        id: "pengenalan-css",
+        title: "Pengenalan CSS",
+        description:
+          "Apa itu CSS dan tiga cara memasangnya: inline, internal, dan external stylesheet.",
+        objectives: [
+          "Menjelaskan peran CSS di dalam website",
+          "Membedakan inline, internal, dan external CSS",
+          "Menghubungkan file CSS ke dokumen HTML",
+        ],
+        minutes: 10,
+      },
+      {
+        id: "selector",
+        title: "Selector",
+        description:
+          "Pilih elemen yang ingin ditata: selector elemen, class, id, dan combinator.",
+        objectives: [
+          "Memakai selector elemen, class, dan id",
+          "Memahami prioritas atau specificity",
+          "Memakai pseudo-class seperti hover",
+        ],
+        minutes: 14,
+      },
+      {
+        id: "warna-dan-tipografi",
+        title: "Warna dan Tipografi",
+        description:
+          "Atur warna dengan hex, rgb, dan hsl. Atur huruf dengan font-family, ukuran, dan tinggi baris.",
+        objectives: [
+          "Menulis warna dalam format hex dan rgb",
+          "Mengatur font, ukuran, dan ketebalan huruf",
+          "Memilih kombinasi warna yang nyaman dibaca",
+        ],
+        minutes: 12,
+      },
+      {
+        id: "box-model",
+        title: "Box Model",
+        description:
+          "Setiap elemen adalah kotak: content, padding, border, dan margin. Pahami cara ukurannya dihitung.",
+        objectives: [
+          "Menjelaskan empat lapisan box model",
+          "Memakai box-sizing border-box",
+          "Menghitung lebar total sebuah elemen",
+        ],
+        minutes: 12,
+      },
+      {
+        id: "margin-dan-padding",
+        title: "Margin dan Padding",
+        description:
+          "Beri jarak di luar elemen dengan margin dan jarak di dalam elemen dengan padding.",
+        objectives: [
+          "Membedakan margin dan padding",
+          "Memakai shorthand margin dan padding",
+          "Membuat jarak yang konsisten antar elemen",
+        ],
+        minutes: 10,
+      },
+      {
+        id: "display",
+        title: "Display",
+        description:
+          "Atur perilaku elemen dengan display block, inline, inline-block, dan none.",
+        objectives: [
+          "Membedakan block dan inline",
+          "Menyembunyikan elemen dengan display none",
+          "Memilih display yang tepat untuk layout",
+        ],
+        minutes: 10,
+      },
+      {
+        id: "flexbox",
+        title: "Flexbox",
+        description:
+          "Susun elemen dalam satu baris atau kolom dengan flexbox: arah, perataan, dan pembagian ruang.",
+        objectives: [
+          "Membuat flex container dan flex item",
+          "Mengatur arah dan perataan dengan justify-content dan align-items",
+          "Membuat layout baris dan kolom yang rapi",
+        ],
+        minutes: 18,
+      },
+      {
+        id: "grid",
+        title: "Grid",
+        description:
+          "Bangun layout dua dimensi dengan CSS Grid: kolom, baris, dan area.",
+        objectives: [
+          "Mendefinisikan kolom dan baris grid",
+          "Menempatkan item pada grid",
+          "Membuat layout kartu dan galeri",
+        ],
+        minutes: 18,
+      },
+      {
+        id: "responsive-design",
+        title: "Responsive Design",
+        description:
+          "Buat halaman yang nyaman di HP, tablet, dan desktop dengan media query dan unit fleksibel.",
+        objectives: [
+          "Menulis media query untuk ukuran layar berbeda",
+          "Memakai unit relatif seperti persen dan rem",
+          "Menguji layout pada lebar layar kecil",
+        ],
+        minutes: 16,
+      },
+      {
+        id: "animasi-css",
+        title: "Animasi CSS",
+        description:
+          "Tambahkan gerak yang halus dengan transition dan keyframes tanpa JavaScript.",
+        objectives: [
+          "Membuat transition pada hover",
+          "Menulis keyframes untuk animasi berulang",
+          "Memilih durasi dan easing yang nyaman",
+        ],
+        minutes: 14,
+      },
+    ],
+  },
+  {
+    id: "javascript",
+    title: "JavaScript",
+    tagline: "Logika dan interaksi di balik halaman web.",
+    description:
+      "Pelajari bahasa yang membuat web hidup: variabel, kondisi, loop, fungsi, array, object, DOM, event, dan async.",
+    level: "Pemula",
+    lessons: [
+      {
+        id: "pengenalan-javascript",
+        title: "Pengenalan JavaScript",
+        description:
+          "Apa itu JavaScript, di mana ia berjalan, dan bagaimana ia mengubah halaman web yang statis menjadi interaktif.",
+        objectives: [
+          "Menjelaskan peran JavaScript di browser",
+          "Menjalankan kode JavaScript pertama",
+          "Membedakan JavaScript dan Java",
+        ],
+        minutes: 10,
+      },
+      {
+        id: "variabel",
+        title: "Variabel",
+        description:
+          "Simpan data dengan let, const, dan var. Ketahui kapan memakai masing-masing.",
+        objectives: [
+          "Mendeklarasikan variabel dengan let dan const",
+          "Menamai variabel dengan jelas",
+          "Menjelaskan perbedaan let, const, dan var",
+        ],
+        minutes: 12,
+      },
+      {
+        id: "tipe-data",
+        title: "Tipe Data",
+        description:
+          "Kenali tipe data dasar: string, number, boolean, null, undefined, dan symbol.",
+        objectives: [
+          "Menyebutkan tipe data primitif di JavaScript",
+          "Memeriksa tipe data dengan typeof",
+          "Mengubah tipe data dengan aman",
+        ],
+        minutes: 12,
+      },
+      {
+        id: "operator",
+        title: "Operator",
+        description:
+          "Hitung dan bandingkan nilai dengan operator aritmatika, perbandingan, dan logika.",
+        objectives: [
+          "Memakai operator aritmatika dan penugasan",
+          "Membedakan sama dengan longgar dan ketat",
+          "Menggabungkan kondisi dengan AND dan OR",
+        ],
+        minutes: 12,
+      },
+      {
+        id: "kondisi",
+        title: "Kondisi",
+        description:
+          "Buat program mengambil keputusan dengan if, else if, else, dan switch.",
+        objectives: [
+          "Menulis percabangan if dan else",
+          "Memakai operator ternary untuk kondisi singkat",
+          "Memilih antara if dan switch",
+        ],
+        minutes: 12,
+      },
+      {
+        id: "loop",
+        title: "Loop",
+        description:
+          "Ulangi pekerjaan dengan for, while, dan for of tanpa menulis kode yang sama berkali-kali.",
+        objectives: [
+          "Menulis loop for dan while",
+          "Menghentikan loop dengan break dan continue",
+          "Memilih loop yang tepat untuk tiap kasus",
+        ],
+        minutes: 14,
+      },
+      {
+        id: "fungsi",
+        title: "Fungsi",
+        description:
+          "Bungkus logika ke dalam fungsi yang bisa dipanggil berkali-kali dengan parameter dan return value.",
+        objectives: [
+          "Mendeklarasikan fungsi dan memanggilnya",
+          "Memakai parameter dan return value",
+          "Menjelaskan scope variabel di dalam fungsi",
+        ],
+        minutes: 14,
+      },
+      {
+        id: "array",
+        title: "Array",
+        description:
+          "Simpan banyak nilai dalam satu variabel dan olah dengan method seperti map, filter, dan push.",
+        objectives: [
+          "Membuat dan mengakses array",
+          "Memakai push, pop, map, dan filter",
+          "Melakukan loop pada isi array",
+        ],
+        minutes: 16,
+      },
+      {
+        id: "object",
+        title: "Object",
+        description:
+          "Kelompokkan data yang saling berhubungan ke dalam object dengan properti dan method.",
+        objectives: [
+          "Membuat object dengan properti",
+          "Mengakses dan mengubah properti object",
+          "Memakai object di dalam array dan sebaliknya",
+        ],
+        minutes: 14,
+      },
+      {
+        id: "manipulasi-dom",
+        title: "Manipulasi DOM",
+        description:
+          "Ubah isi dan tampilan halaman dari JavaScript dengan memilih elemen dan mengubahnya.",
+        objectives: [
+          "Memilih elemen dengan querySelector",
+          "Mengubah teks dan atribut elemen",
+          "Menambah dan menghapus elemen dari halaman",
+        ],
+        minutes: 16,
+      },
+      {
+        id: "event",
+        title: "Event",
+        description:
+          "Tanggapi aksi pengguna: klik, ketik, dan kirim form dengan event listener.",
+        objectives: [
+          "Menambahkan event listener pada elemen",
+          "Menangani klik dan input pengguna",
+          "Mencegah perilaku bawaan form saat submit",
+        ],
+        minutes: 14,
+      },
+      {
+        id: "async-javascript",
+        title: "Asynchronous JavaScript",
+        description:
+          "Kerjakan hal yang butuh waktu, seperti mengambil data dari internet, tanpa membekukan halaman.",
+        objectives: [
+          "Menjelaskan kenapa JavaScript butuh async",
+          "Memakai promise dan async await",
+          "Mengambil data dengan fetch",
+        ],
+        minutes: 18,
+      },
+    ],
+  },
+];
+
+export type Project = {
+  id: string;
+  title: string;
+  description: string;
+  skills: string[];
+  milestones: number;
+  minutes: number;
+};
+
+export const PROJECTS: Project[] = [
+  {
+    id: "profil-pribadi",
+    title: "Website Profil Pribadi",
+    description:
+      "Bangun halaman profil diri sendiri dengan foto, bio singkat, dan daftar keahlian. Proyek pertama untuk mempraktikkan struktur HTML dan penataan dasar CSS.",
+    skills: ["HTML", "CSS"],
+    milestones: 4,
+    minutes: 60,
+  },
+  {
+    id: "landing-page",
+    title: "Landing Page Responsif",
+    description:
+      "Buat landing page produk yang rapi di HP dan desktop: hero, fitur, testimoni, dan ajakan bertindak.",
+    skills: ["HTML", "CSS", "Flexbox", "Grid"],
+    milestones: 5,
+    minutes: 120,
+  },
+  {
+    id: "kalkulator",
+    title: "Kalkulator",
+    description:
+      "Bangun kalkulator yang benar-benar bisa menghitung: tombol angka, operator, dan layar hasil dengan JavaScript.",
+    skills: ["HTML", "CSS", "JavaScript", "DOM"],
+    milestones: 5,
+    minutes: 90,
+  },
+  {
+    id: "todo-list",
+    title: "To-do List",
+    description:
+      "Aplikasi daftar tugas dengan tambah, centang selesai, dan hapus. Data tersimpan di browser sehingga tidak hilang saat refresh.",
+    skills: ["JavaScript", "DOM", "Event", "localStorage"],
+    milestones: 6,
+    minutes: 120,
+  },
+  {
+    id: "jam-digital",
+    title: "Jam Digital",
+    description:
+      "Tampilkan jam yang bergerak setiap detik lengkap dengan tanggal. Latihan memakai Date dan interval di JavaScript.",
+    skills: ["JavaScript", "DOM", "Date"],
+    milestones: 3,
+    minutes: 45,
+  },
+  {
+    id: "expense-tracker",
+    title: "Expense Tracker",
+    description:
+      "Catat pemasukan dan pengeluaran, lihat total saldo, dan tampilkan riwayat transaksi dalam tabel yang rapi.",
+    skills: ["JavaScript", "Array", "DOM", "Form"],
+    milestones: 6,
+    minutes: 150,
+  },
+  {
+    id: "weather-dashboard",
+    title: "Weather Dashboard",
+    description:
+      "Tampilkan cuaca kota pilihan dengan data dari API publik. Latihan fetch, async await, dan menampilkan data dinamis.",
+    skills: ["JavaScript", "Async", "Fetch API", "CSS"],
+    milestones: 6,
+    minutes: 180,
+  },
+  {
+    id: "portfolio",
+    title: "Website Portfolio Pribadi",
+    description:
+      "Rangkum semua yang sudah dipelajari ke dalam satu website portfolio: profil, proyek, dan kontak.",
+    skills: ["HTML", "CSS", "JavaScript", "Responsive"],
+    milestones: 7,
+    minutes: 240,
+  },
+];
+
+export function getPath(pathId: string): Path | undefined {
+  return PATHS.find((p) => p.id === pathId);
+}
+
+export function getLesson(
+  pathId: string,
+  lessonId: string,
+): { path: Path; lesson: Lesson } | undefined {
+  const path = getPath(pathId);
+  if (!path) return undefined;
+  const lesson = path.lessons.find((l) => l.id === lessonId);
+  if (!lesson) return undefined;
+  return { path, lesson };
+}
+
+export function totalLessons(): number {
+  return PATHS.reduce((sum, p) => sum + p.lessons.length, 0);
+}
+
+export function totalMinutes(): number {
+  return PATHS.reduce(
+    (sum, p) => sum + p.lessons.reduce((s, l) => s + l.minutes, 0),
+    0,
+  );
+}
+
+export function nextLessonAfter(
+  pathId: string,
+  lessonId: string,
+): { path: Path; lesson: Lesson } | undefined {
+  const path = getPath(pathId);
+  if (!path) return undefined;
+  const idx = path.lessons.findIndex((l) => l.id === lessonId);
+  if (idx === -1) return undefined;
+  if (idx + 1 < path.lessons.length) {
+    return { path, lesson: path.lessons[idx + 1] };
+  }
+  const pathIdx = PATHS.findIndex((p) => p.id === pathId);
+  const nextPath = PATHS[pathIdx + 1];
+  if (nextPath) return { path: nextPath, lesson: nextPath.lessons[0] };
+  return undefined;
+}
+
+export function prevLessonBefore(
+  pathId: string,
+  lessonId: string,
+): { path: Path; lesson: Lesson } | undefined {
+  const path = getPath(pathId);
+  if (!path) return undefined;
+  const idx = path.lessons.findIndex((l) => l.id === lessonId);
+  if (idx === -1) return undefined;
+  if (idx > 0) {
+    return { path, lesson: path.lessons[idx - 1] };
+  }
+  const pathIdx = PATHS.findIndex((p) => p.id === pathId);
+  const prevPath = PATHS[pathIdx - 1];
+  if (prevPath) {
+    return { path: prevPath, lesson: prevPath.lessons[prevPath.lessons.length - 1] };
+  }
+  return undefined;
+}
+
+export function firstLesson(): { path: Path; lesson: Lesson } {
+  return { path: PATHS[0], lesson: PATHS[0].lessons[0] };
+}

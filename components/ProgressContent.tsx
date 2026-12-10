@@ -1,0 +1,190 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useState } from "react";
+import { useProgress } from "@/components/ProgressProvider";
+import { Card, EmptyState, ProgressBar, SectionTitle } from "@/components/ui";
+import {
+  computeStreak,
+  levelFromXp,
+  overallPercent,
+  pathCompletedCount,
+  pathPercent,
+  xpIntoLevel,
+} from "@/lib/progress";
+import { PATHS, getLesson, totalLessons } from "@/lib/curriculum";
+
+function last28Days(ref: Date): string[] {
+  const days: string[] = [];
+  for (let i = 27; i >= 0; i--) {
+    const d = new Date(ref);
+    d.setDate(d.getDate() - i);
+    days.push(d.toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+export default function ProgressContent() {
+  const { progress, loaded } = useProgress();
+  // Tanggal dihitung setelah mount agar prerender statis tidak memakai waktu build.
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    setNow(new Date());
+  }, []);
+  const percent = overallPercent(progress);
+  const level = levelFromXp(progress.xp);
+  const xpInLevel = xpIntoLevel(progress.xp);
+  const streak = now ? computeStreak(progress.activity, now) : 0;
+  const activitySet = new Set(progress.activity);
+  const days = now ? last28Days(now) : [];
+
+  const completedLessons = progress.completed
+    .map((key) => {
+      const [pathId, lessonId] = key.split("/");
+      const found = getLesson(pathId, lessonId);
+      return found ? { ...found, key } : null;
+    })
+    .filter((x): x is NonNullable<typeof x> => x !== null);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header>
+        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          Progress
+        </h1>
+        <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">
+          Semua yang sudah kamu capai sejauh ini. Data dihitung dari pelajaran
+          yang kamu tandai selesai.
+        </p>
+      </header>
+
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Card className="p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Level</p>
+          <p className="mt-2 text-3xl font-bold tracking-tight text-ink">{level}</p>
+          <p className="mt-1 text-sm text-muted">{xpInLevel}/100 XP ke level {level + 1}</p>
+          <div className="mt-3">
+            <ProgressBar percent={xpInLevel} />
+          </div>
+        </Card>
+        <Card className="p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Total XP</p>
+          <p className="mt-2 text-3xl font-bold tracking-tight text-ink">{progress.xp}</p>
+          <p className="mt-1 text-sm text-muted">10 XP per pelajaran selesai</p>
+        </Card>
+        <Card className="p-5">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Streak</p>
+          <p className="mt-2 text-3xl font-bold tracking-tight text-ink">
+            {streak} <span className="text-lg font-medium text-muted">hari</span>
+          </p>
+          <p className="mt-1 text-sm text-muted">
+            {streak === 0
+              ? "Selesaikan satu pelajaran hari ini untuk memulai streak."
+              : "Pertahankan dengan belajar setiap hari."}
+          </p>
+        </Card>
+      </div>
+
+      <section>
+        <SectionTitle
+          title="Progres per jalur"
+          subtitle={`${progress.completed.length} dari ${totalLessons()} pelajaran selesai (${percent}%).`}
+        />
+        <div className="grid gap-4 md:grid-cols-3">
+          {PATHS.map((path) => {
+            const pct = pathPercent(progress, path.id);
+            const count = pathCompletedCount(progress, path.id);
+            return (
+              <Card key={path.id} className="p-5">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-base font-semibold text-ink">{path.title}</h3>
+                  <span className="text-sm font-semibold text-ink">{pct}%</span>
+                </div>
+                <p className="mt-1 text-sm text-muted">
+                  {count}/{path.lessons.length} pelajaran selesai
+                </p>
+                <div className="mt-3">
+                  <ProgressBar percent={pct} />
+                </div>
+              </Card>
+            );
+          })}
+        </div>
+      </section>
+
+      <section>
+        <SectionTitle title="Aktivitas 28 hari terakhir" />
+        <Card className="p-5">
+          <div className="grid grid-cols-7 gap-1.5 sm:grid-cols-14">
+            {days.map((day) => (
+              <span
+                key={day}
+                title={day}
+                className={`aspect-square w-full rounded-md ${
+                  activitySet.has(day) ? "bg-accent" : "bg-surface-soft"
+                }`}
+              />
+            ))}
+          </div>
+          <p className="mt-3 text-xs text-muted">
+            Kotak hijau berarti ada aktivitas belajar pada tanggal tersebut.
+          </p>
+        </Card>
+      </section>
+
+      <section>
+        <SectionTitle title="Pelajaran yang sudah selesai" />
+        {!loaded ? (
+          <p className="text-sm text-muted">Memuat progres...</p>
+        ) : completedLessons.length === 0 ? (
+          <EmptyState
+            title="Belum ada pelajaran selesai"
+            description="Tandai pelajaran selesai dari halaman pelajaran untuk melihatnya di sini. Mulai dari pelajaran pertama HTML."
+          >
+            <Link
+              href="/learn"
+              className="rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-strong"
+            >
+              Mulai belajar
+            </Link>
+          </EmptyState>
+        ) : (
+          <Card className="overflow-hidden">
+            <ul className="divide-y divide-line">
+              {completedLessons.map(({ path, lesson, key }) => (
+                <li key={key}>
+                  <Link
+                    href={`/learn/${path.id}/${lesson.id}`}
+                    className="flex items-center gap-3 px-5 py-3 transition-colors hover:bg-surface-soft"
+                  >
+                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-accent text-[11px] font-bold text-white">
+                      ✓
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-ink">
+                        {lesson.title}
+                      </span>
+                      <span className="block text-xs text-muted">Jalur {path.title}</span>
+                    </span>
+                    <span className="shrink-0 text-xs text-muted">+10 XP</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
+      </section>
+
+      <section>
+        <SectionTitle
+          title="Achievements"
+          subtitle="Badge dan pencapaian hadir di Fase 5 bersama sistem XP lengkap dan analitik belajar."
+        />
+        <EmptyState
+          title="Belum ada badge"
+          description="Selesaikan pelajaran untuk membuka badge pertama. Badge pertama didapat setelah menyelesaikan satu jalur penuh."
+        />
+      </section>
+    </div>
+  );
+}
