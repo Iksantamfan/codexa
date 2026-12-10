@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 
 const NAV = [
@@ -11,6 +11,14 @@ const NAV = [
   { href: "/workspace", label: "Workspace", icon: "code" },
   { href: "/challenges", label: "Challenges", icon: "target" },
   { href: "/projects", label: "Projects", icon: "folder" },
+  { href: "/progress", label: "Progress", icon: "chart" },
+  { href: "/settings", label: "Settings", icon: "gear" },
+] as const;
+
+const TABS = [
+  { href: "/", label: "Home", icon: "home" },
+  { href: "/learn", label: "Learn", icon: "book" },
+  { href: "/workspace", label: "Workspace", icon: "code" },
   { href: "/progress", label: "Progress", icon: "chart" },
   { href: "/settings", label: "Settings", icon: "gear" },
 ] as const;
@@ -69,25 +77,27 @@ function Icon({ name, className }: { name: string; className?: string }) {
   }
 }
 
-function NavList({ onNavigate }: { onNavigate?: () => void }) {
+function isActive(pathname: string, href: string) {
+  return href === "/"
+    ? pathname === "/"
+    : pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function NavList() {
   const pathname = usePathname();
   return (
     <nav aria-label="Navigasi utama" className="flex flex-col gap-1">
       {NAV.map((item) => {
-        const active =
-          item.href === "/"
-            ? pathname === "/"
-            : pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const active = isActive(pathname, item.href);
         return (
           <Link
             key={item.href}
             href={item.href}
-            onClick={onNavigate}
             aria-current={active ? "page" : undefined}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors ${
+            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
               active
                 ? "bg-accent-soft text-accent-ink"
-                : "text-ink-soft hover:bg-surface-soft hover:text-ink"
+                : "text-ink-soft hover:bg-white/60 hover:text-ink"
             }`}
           >
             <Icon name={item.icon} />
@@ -102,7 +112,7 @@ function NavList({ onNavigate }: { onNavigate?: () => void }) {
 function Logo() {
   return (
     <Link href="/" className="flex items-center gap-2.5">
-      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent font-mono text-base font-bold text-white">
+      <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent font-mono text-base font-bold text-white shadow-card">
         {"</>"}
       </span>
       <span className="leading-none">
@@ -112,6 +122,34 @@ function Logo() {
         </span>
       </span>
     </Link>
+  );
+}
+
+function BellButton() {
+  return (
+    <button
+      type="button"
+      aria-label="Notifikasi"
+      className="relative flex h-10 w-10 items-center justify-center rounded-full border border-white/70 bg-white/60 text-ink-soft backdrop-blur transition-colors hover:text-ink"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M18 9a6 6 0 1 0-12 0c0 6-2.5 7-2.5 7h17S18 15 18 9ZM10 20a2.2 2.2 0 0 0 4 0" />
+      </svg>
+      <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-accent ring-2 ring-white" aria-hidden="true" />
+    </button>
+  );
+}
+
+function Avatar({ name, size = "md" }: { name: string; size?: "md" | "sm" }) {
+  return (
+    <span
+      className={`flex shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent-ink ${
+        size === "sm" ? "h-9 w-9" : "h-10 w-10"
+      }`}
+      aria-hidden="true"
+    >
+      {name.charAt(0).toUpperCase()}
+    </span>
   );
 }
 
@@ -130,11 +168,9 @@ function UserFooter({ name, email }: { name: string; email: string }) {
   }
 
   return (
-    <div className="border-t border-line pt-4">
+    <div className="border-t border-white/60 pt-4">
       <div className="flex items-center gap-3 px-1">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-accent-soft text-sm font-semibold text-accent-ink">
-          {name.charAt(0).toUpperCase()}
-        </span>
+        <Avatar name={name} size="sm" />
         <span className="min-w-0 flex-1 leading-tight">
           <span className="block truncate text-sm font-medium text-ink">{name}</span>
           <span className="block truncate text-xs text-muted">{email}</span>
@@ -144,11 +180,40 @@ function UserFooter({ name, email }: { name: string; email: string }) {
         type="button"
         onClick={handleLogout}
         disabled={signingOut}
-        className="mt-3 w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:border-line-strong hover:text-ink disabled:opacity-60"
+        className="mt-3 w-full rounded-xl border border-white/70 bg-white/60 px-3 py-2 text-sm font-medium text-ink-soft transition-colors hover:text-ink disabled:opacity-60"
       >
         {signingOut ? "Keluar..." : "Keluar"}
       </button>
     </div>
+  );
+}
+
+function SearchBar() {
+  const router = useRouter();
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    router.push("/learn");
+  }
+
+  return (
+    <form onSubmit={handleSubmit} role="search" className="w-full max-w-md">
+      <label className="flex items-center gap-2 rounded-full border border-white/70 bg-white/60 px-4 py-2.5 backdrop-blur transition-colors focus-within:border-accent">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0 text-muted" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path strokeLinecap="round" d="m20 20-3.5-3.5" />
+        </svg>
+        <input
+          type="search"
+          placeholder="Cari pelajaran, challenge, atau proyek..."
+          aria-label="Cari pelajaran, challenge, atau proyek"
+          className="w-full min-w-0 bg-transparent text-sm text-ink placeholder:text-muted focus:outline-none"
+        />
+        <kbd className="hidden shrink-0 rounded-md border border-line bg-white/70 px-1.5 py-0.5 font-mono text-[11px] text-muted sm:block">
+          ⌘K
+        </kbd>
+      </label>
+    </form>
   );
 }
 
@@ -159,72 +224,82 @@ export default function AppShell({
   user: { name: string; email: string };
   children: ReactNode;
 }) {
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  const pathname = usePathname();
 
   return (
     <div className="min-h-screen">
       {/* Sidebar desktop */}
-      <aside className="fixed inset-y-0 left-0 hidden w-64 flex-col border-r border-line bg-surface px-4 py-6 lg:flex">
+      <aside className="glass-strong fixed inset-y-0 left-0 z-30 hidden w-64 flex-col px-4 py-6 lg:flex">
         <div className="px-2">
           <Logo />
         </div>
         <div className="mt-8 flex-1">
           <NavList />
         </div>
+        <div className="mb-5 rounded-card border border-white/70 bg-accent-soft/70 p-4 backdrop-blur">
+          <p className="text-sm font-semibold leading-snug text-accent-ink">
+            Siap bikin sesuatu yang keren?
+          </p>
+          <p className="mt-1 text-xs leading-relaxed text-ink-soft">
+            Buka coding workspace dan mulai bereksperimen.
+          </p>
+          <Link
+            href="/workspace"
+            className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-ink px-3.5 py-2 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+          >
+            Buka Workspace
+            <span aria-hidden="true">→</span>
+          </Link>
+        </div>
         <UserFooter name={user.name} email={user.email} />
       </aside>
 
       {/* Header mobile */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-surface/95 px-4 py-3 backdrop-blur lg:hidden">
+      <header className="glass-strong sticky top-0 z-30 flex items-center justify-between px-4 py-3 lg:hidden">
         <Logo />
-        <button
-          type="button"
-          onClick={() => setDrawerOpen(true)}
-          aria-label="Buka menu navigasi"
-          className="rounded-lg border border-line bg-surface p-2 text-ink-soft"
-        >
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true">
-            <path strokeLinecap="round" d="M4 7h16M4 12h16M4 17h16" />
-          </svg>
-        </button>
+        <div className="flex items-center gap-2.5">
+          <BellButton />
+          <Avatar name={user.name} />
+        </div>
       </header>
 
-      {/* Drawer mobile */}
-      {drawerOpen ? (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu navigasi">
-          <button
-            type="button"
-            aria-label="Tutup menu"
-            className="absolute inset-0 bg-ink/40"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <div className="absolute inset-y-0 left-0 flex w-72 flex-col bg-surface px-4 py-6 shadow-lift">
-            <div className="flex items-center justify-between px-2">
-              <Logo />
-              <button
-                type="button"
-                onClick={() => setDrawerOpen(false)}
-                aria-label="Tutup menu"
-                className="rounded-lg border border-line p-2 text-ink-soft"
-              >
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true">
-                  <path strokeLinecap="round" d="M6 6l12 12M18 6 6 18" />
-                </svg>
-              </button>
-            </div>
-            <div className="mt-8 flex-1">
-              <NavList onNavigate={() => setDrawerOpen(false)} />
-            </div>
-            <UserFooter name={user.name} email={user.email} />
+      <main className="pb-28 lg:pb-0 lg:pl-64">
+        {/* Top bar desktop */}
+        <div className="glass-strong sticky top-0 z-30 hidden items-center justify-between gap-4 px-8 py-3.5 lg:flex">
+          <SearchBar />
+          <div className="flex items-center gap-3">
+            <BellButton />
+            <Avatar name={user.name} />
           </div>
         </div>
-      ) : null}
-
-      <main className="lg:pl-64">
-        <div className="mx-auto w-full max-w-5xl px-4 py-6 sm:px-6 lg:px-10 lg:py-10">
+        <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
           {children}
         </div>
       </main>
+
+      {/* Bottom tab bar mobile */}
+      <nav
+        aria-label="Navigasi utama"
+        className="glass-strong fixed inset-x-4 bottom-4 z-40 flex items-stretch justify-between rounded-3xl px-2 py-2 lg:hidden"
+        style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom, 0px))" }}
+      >
+        {TABS.map((item) => {
+          const active = isActive(pathname, item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={`flex flex-1 flex-col items-center gap-1 rounded-2xl px-1 py-2 text-[11px] font-medium transition-colors ${
+                active ? "bg-accent-soft text-accent-ink" : "text-muted hover:text-ink"
+              }`}
+            >
+              <Icon name={item.icon} className="h-5 w-5" />
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
     </div>
   );
 }

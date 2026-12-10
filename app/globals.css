@@ -1,28 +1,55 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #faf9f6;
+  --color-paper: #f6f5fc;
   --color-surface: #ffffff;
-  --color-surface-soft: #f3f1ec;
-  --color-ink: #1c1b1a;
-  --color-ink-soft: #55524d;
-  --color-muted: #8a867e;
-  --color-line: #e8e5df;
-  --color-line-strong: #d8d4cb;
-  --color-accent: #175e4c;
-  --color-accent-strong: #0f4a3a;
-  --color-accent-soft: #e7f0eb;
-  --color-accent-ink: #0e3d30;
+  --color-surface-soft: #efedf9;
+  --color-ink: #221d33;
+  --color-ink-soft: #5b556e;
+  --color-muted: #8a84a3;
+  --color-line: #e6e3f2;
+  --color-line-strong: #d5d0e8;
+  --color-accent: #6d28d9;
+  --color-accent-strong: #5b21b6;
+  --color-accent-soft: #ede9fe;
+  --color-accent-ink: #4c1d95;
+  --color-chip-html: #f97316;
+  --color-chip-css: #3b82f6;
+  --color-chip-js: #eab308;
   --color-danger: #b3261e;
   --color-danger-soft: #fbecea;
 
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 
-  --shadow-card: 0 1px 2px rgb(28 27 26 / 0.05), 0 4px 16px rgb(28 27 26 / 0.04);
-  --shadow-lift: 0 2px 6px rgb(28 27 26 / 0.06), 0 12px 32px rgb(28 27 26 / 0.08);
+  --shadow-card: 0 1px 2px rgb(34 29 51 / 0.05), 0 8px 24px rgb(34 29 51 / 0.06);
+  --shadow-lift: 0 2px 6px rgb(34 29 51 / 0.06), 0 16px 40px rgb(34 29 51 / 0.1);
 
-  --radius-card: 0.875rem;
+  --radius-card: 1.25rem;
+}
+
+@layer components {
+  .glass {
+    background: rgb(255 255 255 / 0.62);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4);
+    backdrop-filter: blur(14px) saturate(1.4);
+    border: 1px solid rgb(255 255 255 / 0.7);
+    box-shadow:
+      0 1px 2px rgb(34 29 51 / 0.05),
+      0 8px 24px rgb(34 29 51 / 0.06),
+      inset 0 1px 0 rgb(255 255 255 / 0.8);
+  }
+
+  .glass-strong {
+    background: rgb(255 255 255 / 0.78);
+    -webkit-backdrop-filter: blur(16px) saturate(1.4);
+    backdrop-filter: blur(16px) saturate(1.4);
+    border: 1px solid rgb(255 255 255 / 0.75);
+    box-shadow:
+      0 1px 2px rgb(34 29 51 / 0.05),
+      0 12px 32px rgb(34 29 51 / 0.08),
+      inset 0 1px 0 rgb(255 255 255 / 0.85);
+  }
 }
 
 html {
@@ -30,7 +57,11 @@ html {
 }
 
 body {
-  background: var(--color-paper);
+  background-color: var(--color-paper);
+  background-image:
+    radial-gradient(640px 420px at 88% -8%, rgb(109 40 217 / 0.09), transparent 62%),
+    radial-gradient(520px 360px at -12% 24%, rgb(139 92 246 / 0.08), transparent 62%);
+  background-attachment: fixed;
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;

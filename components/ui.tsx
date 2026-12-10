@@ -94,7 +94,7 @@ export function SectionTitle({
   return (
     <div className="mb-4 flex items-start justify-between gap-4">
       <div>
-        <h2 className="text-base font-semibold tracking-tight text-ink">{title}</h2>
+        <h2 className="text-lg font-bold tracking-tight text-ink">{title}</h2>
         {subtitle ? <p className="mt-0.5 text-sm text-muted">{subtitle}</p> : null}
       </div>
       {action}
@@ -112,7 +112,7 @@ export function EmptyState({
   children?: ReactNode;
 }) {
   return (
-    <div className="rounded-card border border-dashed border-line-strong bg-surface px-6 py-10 text-center">
+    <div className="glass rounded-card border-dashed border-line-strong px-6 py-10 text-center">
       <p className="text-sm font-semibold text-ink">{title}</p>
       <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-muted">
         {description}
@@ -131,7 +131,7 @@ export function Card({
 }) {
   return (
     <div
-      className={`rounded-card border border-line bg-surface shadow-card ${className}`}
+      className={`glass rounded-card ${className}`}
     >
       {children}
     </div>
