@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { GUEST_LESSON_HREF } from "@/lib/guest";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
@@ -219,6 +220,13 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
               </Link>
             </>
           )}
+        </p>
+
+        <p className="mt-3 text-center text-sm text-muted">
+          Atau{" "}
+          <Link href={GUEST_LESSON_HREF} className="font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
+            coba pelajaran pertama tanpa daftar
+          </Link>
         </p>
       </div>
     </div>

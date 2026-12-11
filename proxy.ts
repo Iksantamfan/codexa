@@ -1,6 +1,10 @@
 import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { createServerClient } from "@supabase/ssr";
+import {
+  GUEST_LESSON_HEADER,
+  isGuestLessonPath,
+} from "@/lib/guest";
 
 const SUPABASE_CONFIGURED = Boolean(
   process.env.NEXT_PUBLIC_SUPABASE_URL &&
@@ -10,7 +14,14 @@ const SUPABASE_CONFIGURED = Boolean(
 const PUBLIC_PATHS = ["/login", "/register", "/auth/callback"];
 
 export async function proxy(request: NextRequest) {
-  const response = NextResponse.next({ request });
+  const pathname = request.nextUrl.pathname;
+  const isGuestLesson = isGuestLessonPath(pathname);
+  // Teruskan penanda ke layout supaya halaman pelajaran tamu boleh
+  // dirender tanpa sesi. Penanda ini bukan gerbang keamanan: proxy di
+  // bawah tetap memeriksa sesi dan mengarahkan semua rute lain ke /login.
+  const requestHeaders = new Headers(request.headers);
+  if (isGuestLesson) requestHeaders.set(GUEST_LESSON_HEADER, "1");
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
 
   if (!SUPABASE_CONFIGURED) {
     return response;
@@ -37,10 +48,10 @@ export async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const pathname = request.nextUrl.pathname;
-  const isPublic = PUBLIC_PATHS.some(
-    (p) => pathname === p || pathname.startsWith(`${p}/`),
-  );
+  const isPublic =
+    PUBLIC_PATHS.some(
+      (p) => pathname === p || pathname.startsWith(`${p}/`),
+    ) || isGuestLesson;
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();

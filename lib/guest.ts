@@ -1,0 +1,77 @@
+import {
+  clearGuestProgress,
+  loadGuestProgress,
+  type ProgressState,
+} from "./progress";
+import { loadQuizLocal, quizLocalKey } from "./quiz-progress";
+import {
+  loadRemoteProgress,
+  saveLessonRemote,
+  saveQuizResultRemote,
+} from "./supabase/sync";
+
+/**
+ * Pelajaran pertama kurikulum, satu-satunya yang boleh dibuka tanpa
+ * login. ID ini diambil dari lib/curriculum.ts (jalur html, pelajaran
+ * pengenalan-html).
+ */
+export const GUEST_LESSON_PATH = "html";
+export const GUEST_LESSON_ID = "pengenalan-html";
+export const GUEST_LESSON_HREF = `/learn/${GUEST_LESSON_PATH}/${GUEST_LESSON_ID}`;
+
+/** Header yang dipasang proxy untuk menandai permintaan pelajaran tamu.
+ * Header ini hanya petunjuk render untuk layout; gerbang keamanan tetap
+ * di proxy.ts yang memeriksa sesi Supabase. */
+export const GUEST_LESSON_HEADER = "x-codexa-guest-lesson";
+
+export function isGuestLessonPath(pathname: string): boolean {
+  return pathname === GUEST_LESSON_HREF;
+}
+
+/**
+ * Pindahkan progres tamu ke akun: pelajaran yang hanya ada di perangkat
+ * diunggah ke Supabase, begitu juga hasil kuis pelajaran tamu. Progres
+ * akun yang sudah ada tidak pernah ditimpa, yang digabung hanya yang
+ * belum ada di akun. Setelah berhasil, kunci tamu dibersihkan.
+ * Mengembalikan progres tamu yang dipindahkan, atau null bila tidak ada
+ * yang perlu dipindahkan atau remote belum bisa dibaca (coba lagi saat
+ * masuk berikutnya, data tamu tetap tersimpan).
+ */
+export async function migrateGuestProgress(): Promise<ProgressState | null> {
+  if (typeof window === "undefined") return null;
+  const guest = loadGuestProgress();
+  const guestQuiz = loadQuizLocal(GUEST_LESSON_PATH, GUEST_LESSON_ID);
+  if (
+    guest.completed.length === 0 &&
+    guest.activity.length === 0 &&
+    !guestQuiz
+  ) {
+    return null;
+  }
+  const remote = await loadRemoteProgress();
+  if (!remote) return null;
+  const missing = guest.completed.filter(
+    (key) => !remote.completed.includes(key),
+  );
+  for (const key of missing) {
+    const [pathId, lessonId] = key.split("/");
+    if (pathId && lessonId) await saveLessonRemote(pathId, lessonId, true);
+  }
+  if (guestQuiz) {
+    await saveQuizResultRemote(
+      GUEST_LESSON_PATH,
+      GUEST_LESSON_ID,
+      guestQuiz.score,
+      guestQuiz.total,
+    );
+  }
+  clearGuestProgress();
+  try {
+    window.localStorage.removeItem(
+      quizLocalKey(GUEST_LESSON_PATH, GUEST_LESSON_ID),
+    );
+  } catch {
+    // Abaikan.
+  }
+  return guest;
+}

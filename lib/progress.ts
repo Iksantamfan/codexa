@@ -10,22 +10,14 @@ export const XP_PER_LESSON = 10;
 
 const KEY = "codexa-progress-v1";
 
-function todayKey(date: Date = new Date()): string {
-  return date.toISOString().slice(0, 10);
-}
+/** Kunci terpisah untuk progres tamu, supaya tidak tercampur dengan
+ * progres akun di perangkat yang sama. */
+const GUEST_KEY = "codexa-guest-progress-v1";
 
-export function emptyProgress(): ProgressState {
-  return { completed: [], activity: [], xp: 0 };
-}
-
-export function lessonKey(pathId: string, lessonId: string): string {
-  return `${pathId}/${lessonId}`;
-}
-
-export function loadProgress(): ProgressState {
+function loadFromKey(key: string): ProgressState {
   if (typeof window === "undefined") return emptyProgress();
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = window.localStorage.getItem(key);
     if (!raw) return emptyProgress();
     const parsed = JSON.parse(raw) as ProgressState;
     if (!Array.isArray(parsed.completed) || !Array.isArray(parsed.activity)) {
@@ -41,13 +33,68 @@ export function loadProgress(): ProgressState {
   }
 }
 
-export function saveProgress(state: ProgressState): void {
+function saveToKey(key: string, state: ProgressState): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(KEY, JSON.stringify(state));
+    window.localStorage.setItem(key, JSON.stringify(state));
   } catch {
     // Penyimpanan penuh atau tidak tersedia, progres sesi ini tidak tersimpan.
   }
+}
+
+function todayKey(date: Date = new Date()): string {
+  return date.toISOString().slice(0, 10);
+}
+
+export function emptyProgress(): ProgressState {
+  return { completed: [], activity: [], xp: 0 };
+}
+
+export function lessonKey(pathId: string, lessonId: string): string {
+  return `${pathId}/${lessonId}`;
+}
+
+export function loadProgress(): ProgressState {
+  return loadFromKey(KEY);
+}
+
+export function saveProgress(state: ProgressState): void {
+  saveToKey(KEY, state);
+}
+
+/** Muat progres tamu dari kunci tamu. */
+export function loadGuestProgress(): ProgressState {
+  return loadFromKey(GUEST_KEY);
+}
+
+/** Simpan progres tamu ke kunci tamu. */
+export function saveGuestProgress(state: ProgressState): void {
+  saveToKey(GUEST_KEY, state);
+}
+
+/** Hapus progres tamu setelah dipindahkan ke akun. */
+export function clearGuestProgress(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(GUEST_KEY);
+  } catch {
+    // Abaikan.
+  }
+}
+
+/** Gabung dua progres tanpa menimpa: gabungan pelajaran selesai dan
+ * hari aktif, XP dihitung ulang dari jumlah pelajaran. */
+export function mergeProgressStates(
+  a: { completed: string[]; activity: string[] },
+  b: { completed: string[]; activity: string[] },
+): ProgressState {
+  const completed = Array.from(new Set([...a.completed, ...b.completed]));
+  const activity = Array.from(new Set([...a.activity, ...b.activity]));
+  return {
+    completed,
+    activity,
+    xp: completed.length * XP_PER_LESSON,
+  };
 }
 
 export function isCompleted(state: ProgressState, pathId: string, lessonId: string): boolean {

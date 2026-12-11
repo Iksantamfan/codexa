@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useState, type FormEvent, type ReactNode } from "react";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import { useProgress } from "@/components/ProgressProvider";
+import Onboarding from "@/components/Onboarding";
 import { levelFromXp, xpIntoLevel } from "@/lib/progress";
 
 const NAV_GROUPS = [
@@ -331,6 +332,8 @@ export default function AppShell({
           );
         })}
       </nav>
+
+      <Onboarding />
     </div>
   );
 }

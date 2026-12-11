@@ -37,7 +37,7 @@ export default function LessonContent({
   path: Path;
   lesson: Lesson;
 }) {
-  const { isDone, toggleLesson } = useProgress();
+  const { isDone, toggleLesson, isGuest } = useProgress();
   const done = isDone(path.id, lesson.id);
   const next = nextLessonAfter(path.id, lesson.id);
   const prev = prevLessonBefore(path.id, lesson.id);
@@ -71,12 +71,18 @@ export default function LessonContent({
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <Link
-          href="/learn"
-          className="text-sm font-medium text-accent hover:text-accent-strong"
-        >
-          ← Semua jalur belajar
-        </Link>
+        {isGuest ? (
+          <span className="inline-flex items-center rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent-ink">
+            Mode tamu, progres hanya tersimpan di perangkat ini
+          </span>
+        ) : (
+          <Link
+            href="/learn"
+            className="text-sm font-medium text-accent hover:text-accent-strong"
+          >
+            ← Semua jalur belajar
+          </Link>
+        )}
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Badge>Jalur {path.title}</Badge>
           <Badge>{lesson.minutes} menit</Badge>
@@ -221,8 +227,9 @@ export default function LessonContent({
               ) : null}
             </ul>
             <p className="mt-3 text-sm leading-relaxed text-muted">
-              Menandai selesai memberi {XP_PER_LESSON} XP dan mencatat progresmu
-              ke akun, jadi tetap tersimpan saat ganti perangkat.
+              {isGuest
+                ? `Menandai selesai memberi ${XP_PER_LESSON} XP, tapi progres tamu hanya tersimpan di perangkat ini. Daftar gratis supaya progresmu tersimpan di akun.`
+                : `Menandai selesai memberi ${XP_PER_LESSON} XP dan mencatat progresmu ke akun, jadi tetap tersimpan saat ganti perangkat.`}
             </p>
             <button
               type="button"
@@ -236,6 +243,34 @@ export default function LessonContent({
               {done ? "Batalkan tanda selesai" : "Tandai selesai"}
             </button>
           </Card>
+
+          {isGuest ? (
+            <Card className="border-accent/40 bg-accent-soft/40 p-5 sm:p-6">
+              <h2 className="text-base font-semibold text-ink">
+                Simpan progresmu, gratis
+              </h2>
+              <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                Kamu belajar sebagai tamu, progres dan XP hanya tersimpan di
+                perangkat ini. Daftar gratis supaya progresmu pindah ke akun
+                dan tetap ada saat ganti perangkat, lalu lanjut ke pelajaran
+                berikutnya.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-3">
+                <Link
+                  href="/register"
+                  className="inline-flex min-h-11 items-center rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
+                >
+                  Daftar gratis
+                </Link>
+                <Link
+                  href="/login"
+                  className="inline-flex min-h-11 items-center rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:border-line-strong"
+                >
+                  Sudah punya akun? Masuk
+                </Link>
+              </div>
+            </Card>
+          ) : null}
         </>
       ) : (
         <Card className="border-dashed p-5 sm:p-6">
