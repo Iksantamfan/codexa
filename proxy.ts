@@ -12,7 +12,13 @@ const SUPABASE_CONFIGURED = Boolean(
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
 );
 
-const PUBLIC_PATHS = ["/login", "/register", "/auth/callback"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/register",
+  "/auth/callback",
+  "/manifest.webmanifest",
+  "/sw.js",
+];
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;

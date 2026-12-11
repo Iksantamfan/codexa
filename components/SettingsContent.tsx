@@ -1,9 +1,107 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { Card, SectionTitle } from "@/components/ui";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
+import {
+  getInstallSnapshot,
+  promptInstall,
+  subscribeInstall,
+} from "@/lib/pwa";
+
+function getIsIosSnapshot(): boolean {
+  if (typeof window === "undefined") return false;
+  return /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+}
+
+function subscribeNever(): () => void {
+  return () => {};
+}
+
+function AppInstallCard() {
+  const snapshot = useSyncExternalStore(
+    subscribeInstall,
+    getInstallSnapshot,
+    () => "unavailable" as const,
+  );
+  const isIos = useSyncExternalStore(
+    subscribeNever,
+    getIsIosSnapshot,
+    () => false,
+  );
+  const [installing, setInstalling] = useState(false);
+  const [result, setResult] = useState<string | null>(null);
+
+  async function handleInstall() {
+    setInstalling(true);
+    const outcome = await promptInstall();
+    setInstalling(false);
+    if (outcome === "accepted") {
+      setResult("Codexa sedang dipasang, cek layar utama kamu.");
+    } else if (outcome === "dismissed") {
+      setResult("Pemasangan dibatalkan, kamu bisa coba lagi kapan saja.");
+    } else {
+      setResult("Browser ini belum menawarkan install langsung.");
+    }
+  }
+
+  if (snapshot === "installed") {
+    return (
+      <Card className="p-5 sm:p-6">
+        <p className="text-sm leading-relaxed text-ink">
+          Codexa sudah terinstall di perangkat ini.
+        </p>
+      </Card>
+    );
+  }
+
+  if (snapshot === "available") {
+    return (
+      <Card className="p-5 sm:p-6">
+        <p className="text-sm leading-relaxed text-muted">
+          Install Codexa supaya bisa dibuka seperti aplikasi, dan pelajaran
+          tetap bisa dibaca saat sinyal jelek.
+        </p>
+        <button
+          type="button"
+          onClick={handleInstall}
+          disabled={installing}
+          className="mt-4 min-h-11 rounded-lg bg-accent px-4 text-sm font-semibold text-white transition-colors hover:bg-accent-strong disabled:opacity-60"
+        >
+          {installing ? "Memasang..." : "Install aplikasi"}
+        </button>
+        {result ? (
+          <p
+            role="status"
+            className="mt-3 rounded-lg bg-accent-soft px-3.5 py-2.5 text-sm text-accent-ink"
+          >
+            {result}
+          </p>
+        ) : null}
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="p-5 sm:p-6">
+      <p className="text-sm leading-relaxed text-muted">
+        Browser ini belum menawarkan install langsung.
+      </p>
+      {isIos ? (
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          Di iPhone: buka Codexa di Safari, ketuk tombol Bagikan, lalu pilih
+          Buat pintasan.
+        </p>
+      ) : (
+        <p className="mt-2 text-sm leading-relaxed text-muted">
+          Coba buka Codexa di Chrome atau Edge versi terbaru untuk install
+          langsung.
+        </p>
+      )}
+    </Card>
+  );
+}
 
 export default function SettingsContent({
   initialName,
@@ -150,6 +248,11 @@ export default function SettingsContent({
             </p>
           ) : null}
         </Card>
+      </section>
+
+      <section>
+        <SectionTitle title="Aplikasi" />
+        <AppInstallCard />
       </section>
 
       <section>
