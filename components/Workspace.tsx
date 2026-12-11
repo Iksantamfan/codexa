@@ -33,6 +33,10 @@ import {
   loadRemoteFiles,
   upsertRemoteFile,
 } from "@/lib/workspace-sync";
+import {
+  registerOneHandActions,
+  unregisterOneHandActions,
+} from "@/lib/one-hand";
 
 type MobileView = "file" | "editor" | "preview" | "terminal" | "visual";
 type BottomTab = "terminal" | "console" | "visual";
@@ -67,6 +71,30 @@ export default function Workspace() {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [mobileView, setMobileView] = useState<MobileView>("editor");
   const [bottomTab, setBottomTab] = useState<BottomTab>("terminal");
+
+  // Mode Satu Tangan: daftarkan pengalih Editor/Preview ke bilah bawah.
+  // Tab mobile di atas tetap ada; bilah bawah hanya memberi jalan
+  // pintas yang gampang dijangkau jempol.
+  useEffect(() => {
+    registerOneHandActions("workspace-view", [
+      {
+        id: "view-editor",
+        label: "Editor",
+        kind: "view",
+        active: mobileView === "editor",
+        onClick: () => setMobileView("editor"),
+      },
+      {
+        id: "view-preview",
+        label: "Preview",
+        kind: "view",
+        primary: true,
+        active: mobileView === "preview",
+        onClick: () => setMobileView("preview"),
+      },
+    ]);
+    return () => unregisterOneHandActions("workspace-view");
+  }, [mobileView]);
   const [explorerWidth, setExplorerWidth] = useState(220);
   const [previewWidth, setPreviewWidth] = useState(380);
   const [terminalHeight, setTerminalHeight] = useState(220);

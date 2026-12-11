@@ -16,6 +16,10 @@ import {
 } from "@/lib/curriculum";
 import { XP_PER_LESSON } from "@/lib/progress";
 import { loadQuizLocal } from "@/lib/quiz-progress";
+import {
+  registerOneHandActions,
+  unregisterOneHandActions,
+} from "@/lib/one-hand";
 
 /**
  * Halaman pelajaran split-view (master prompt bagian 6).
@@ -78,6 +82,33 @@ export default function LessonContent({
     if (prevQuiz) setQuizScore({ score: prevQuiz.score, total: prevQuiz.total });
   }, [lessonKey, path.id, lesson.id, lesson.tapExercise]);
   /* eslint-enable react-hooks/set-state-in-effect */
+
+  // Mode Satu Tangan: daftarkan navigasi pelajaran ke bilah bawah.
+  // Tombol Sebelumnya/Berikutnya di bawah halaman tetap ada; bilah
+  // bawah hanya memberi jalan pintas yang gampang dijangkau jempol.
+  const prevHref = prev ? `/learn/${prev.path.id}/${prev.lesson.id}` : null;
+  const nextHref = next ? `/learn/${next.path.id}/${next.lesson.id}` : null;
+  useEffect(() => {
+    const actions = [];
+    if (prevHref) {
+      actions.push({
+        id: "prev",
+        label: "Sebelumnya",
+        kind: "prev" as const,
+        href: prevHref,
+      });
+    }
+    if (nextHref) {
+      actions.push({
+        id: "next",
+        label: "Berikutnya",
+        kind: "next" as const,
+        href: nextHref,
+      });
+    }
+    registerOneHandActions("lesson-nav", actions);
+    return () => unregisterOneHandActions("lesson-nav");
+  }, [prevHref, nextHref]);
 
   return (
     <div className="flex flex-col gap-6">

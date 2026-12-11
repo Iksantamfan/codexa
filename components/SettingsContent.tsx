@@ -11,6 +11,13 @@ import {
   promptInstall,
   subscribeInstall,
 } from "@/lib/pwa";
+import {
+  ONE_HAND_DEFAULT,
+  getOneHandSettingsSnapshot,
+  saveOneHandSettings,
+  subscribeOneHandSettings,
+  type OneHandHand,
+} from "@/lib/one-hand";
 
 function getIsIosSnapshot(): boolean {
   if (typeof window === "undefined") return false;
@@ -101,6 +108,65 @@ function AppInstallCard() {
           langsung.
         </p>
       )}
+    </Card>
+  );
+}
+
+function OneHandSettings() {
+  const settings = useSyncExternalStore(
+    subscribeOneHandSettings,
+    getOneHandSettingsSnapshot,
+    () => ONE_HAND_DEFAULT,
+  );
+
+  const setHand = (hand: OneHandHand) => {
+    saveOneHandSettings({ ...settings, hand });
+  };
+
+  return (
+    <Card className="p-5 sm:p-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-sm text-muted">Mode Satu Tangan:</span>
+        <button
+          type="button"
+          onClick={() =>
+            saveOneHandSettings({ ...settings, enabled: !settings.enabled })
+          }
+          aria-pressed={settings.enabled}
+          className={`min-h-10 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
+            settings.enabled
+              ? "bg-accent text-white"
+              : "border border-line bg-surface text-ink hover:border-line-strong"
+          }`}
+        >
+          {settings.enabled ? "Aktif" : "Mati"}
+        </button>
+      </div>
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <span className="text-sm text-muted">Tangan yang dipakai:</span>
+        {(["kiri", "kanan"] as const).map((hand) => (
+          <button
+            key={hand}
+            type="button"
+            onClick={() => setHand(hand)}
+            disabled={!settings.enabled}
+            aria-pressed={settings.enabled && settings.hand === hand}
+            className={`min-h-10 rounded-lg px-3.5 text-sm font-semibold capitalize transition-colors disabled:opacity-50 ${
+              settings.enabled && settings.hand === hand
+                ? "bg-accent text-white"
+                : "border border-line bg-surface text-ink hover:border-line-strong"
+            }`}
+          >
+            {hand}
+          </button>
+        ))}
+      </div>
+      <p className="mt-3 text-sm leading-relaxed text-muted">
+        Saat aktif, tombol Jalankan dan navigasi pelajaran pindah ke bilah
+        bawah yang gampang dijangkau jempol, di atas tab bar. Di workspace,
+        bilah bawah berisi pengalih Editor dan Preview. Pilihan tangan
+        menentukan sisi tombol utamanya.
+      </p>
     </Card>
   );
 }
@@ -266,6 +332,11 @@ export default function SettingsContent({
       <section>
         <SectionTitle title="Target harian" />
         <DailyGoalSettings />
+      </section>
+
+      <section>
+        <SectionTitle title="Mode Satu Tangan" />
+        <OneHandSettings />
       </section>
 
       <section>

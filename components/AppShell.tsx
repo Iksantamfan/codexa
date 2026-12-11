@@ -2,11 +2,22 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import { useProgress } from "@/components/ProgressProvider";
 import InstallBanner from "@/components/InstallBanner";
 import Onboarding from "@/components/Onboarding";
+import OneHandBar from "@/components/OneHandBar";
+import {
+  ONE_HAND_DEFAULT,
+  getOneHandSettingsSnapshot,
+  subscribeOneHandSettings,
+} from "@/lib/one-hand";
 import { levelFromXp, xpIntoLevel } from "@/lib/progress";
 
 const NAV_GROUPS = [
@@ -285,6 +296,13 @@ export default function AppShell({
   children: ReactNode;
 }) {
   const pathname = usePathname();
+  // Mode Satu Tangan: kalau aktif, beri ruang bawah ekstra di HP
+  // supaya konten tidak tertutup bilah aksi di atas tab bar.
+  const oneHand = useSyncExternalStore(
+    subscribeOneHandSettings,
+    getOneHandSettingsSnapshot,
+    () => ONE_HAND_DEFAULT,
+  );
 
   return (
     <div className="min-h-screen">
@@ -308,7 +326,9 @@ export default function AppShell({
         <Avatar name={user.name} />
       </header>
 
-      <main className="pb-28 lg:pb-0 lg:pl-64">
+      <main
+        className={`lg:pb-0 lg:pl-64 ${oneHand.enabled ? "pb-48" : "pb-28"}`}
+      >
         {/* Top bar desktop */}
         <div className="sticky top-0 z-30 hidden items-center justify-between gap-4 border-b border-line bg-paper px-8 py-3.5 lg:flex">
           <SearchBar />
@@ -342,6 +362,8 @@ export default function AppShell({
           );
         })}
       </nav>
+
+      <OneHandBar />
 
       <InstallBanner />
       <Onboarding />

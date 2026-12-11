@@ -42,6 +42,10 @@ import {
   snapshotKey,
 } from "@/lib/time-machine";
 import type { CodeSnapshot, SnapshotSource } from "@/lib/time-machine";
+import {
+  registerOneHandActions,
+  unregisterOneHandActions,
+} from "@/lib/one-hand";
 
 /**
  * Editor latihan: tulis kode, tekan Jalankan, lihat preview dan hasil cek.
@@ -471,6 +475,33 @@ export default function CodeRunner({
     onExerciseDone?.(allPassed);
   };
 
+  // Mode Satu Tangan: daftarkan tombol Jalankan ke bilah bawah.
+  // runRef selalu menunjuk ke run terbaru, jadi pendaftaran cukup
+  // sekali dan tidak perlu diulang tiap render.
+  const runRef = useRef(run);
+  useEffect(() => {
+    runRef.current = run;
+  });
+  useEffect(() => {
+    registerOneHandActions("lesson-run", [
+      {
+        id: "run",
+        label: "Jalankan",
+        kind: "run",
+        primary: true,
+        onClick: () => {
+          runRef.current();
+          window.setTimeout(() => {
+            document
+              .getElementById("codexa-preview")
+              ?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          }, 120);
+        },
+      },
+    ]);
+    return () => unregisterOneHandActions("lesson-run");
+  }, []);
+
   // Mesin Waktu: kembali ke titik simpan, lalu jalankan lagi supaya
   // preview dan hasil cek langsung mengikuti versi yang dipulihkan.
   const restoreToSnapshot = (id: string) => {
@@ -744,7 +775,7 @@ export default function CodeRunner({
 
       <HintSteps hints={exercise.hints} />
 
-      <div>
+      <div id="codexa-preview">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-xs font-semibold text-muted">Preview</p>
           <span className="flex-1" />
