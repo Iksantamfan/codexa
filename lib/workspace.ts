@@ -6,6 +6,7 @@
 
 import { friendlyErrorRuntimeScript } from "./friendly-errors";
 import { highlightScript } from "./dom-visualizer";
+import { SENSOR_BRIDGE_TAG } from "./sensor-lab";
 
 export type WorkspaceLanguage = "html" | "css" | "javascript";
 
@@ -241,7 +242,7 @@ export function buildPreviewDoc(
   if (!htmlFile && activeFile?.language === "javascript") {
     const safe = activeFile.content.replace(/<\/script/gi, "<\\/script");
     return {
-      srcDoc: withHighlight(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:ui-monospace,monospace;padding:16px;color:#221d33;background:#fff}pre{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}</style></head><body><pre id="out">Jalankan file ini dari terminal (perintah run) untuk melihat output di sini.</pre>${CONSOLE_BRIDGE}<script>
+      srcDoc: withHighlight(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:ui-monospace,monospace;padding:16px;color:#221d33;background:#fff}pre{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}</style></head><body><pre id="out">Jalankan file ini dari terminal (perintah run) untuk melihat output di sini.</pre>${CONSOLE_BRIDGE}${SENSOR_BRIDGE_TAG}<script>
 ${friendlyErrorRuntimeScript()}
 </script><script>
 try {
@@ -276,9 +277,9 @@ ${js}${expr ? inspectSnippet(expr) : ""}
 } catch (e) { console.error(e.message); }
 </script>`;
   if (/<\/body>/i.test(doc)) {
-    doc = doc.replace(/<\/body>/i, `${CONSOLE_BRIDGE}${script}</body>`);
+    doc = doc.replace(/<\/body>/i, `${CONSOLE_BRIDGE}${SENSOR_BRIDGE_TAG}${script}</body>`);
   } else {
-    doc = `${doc}${CONSOLE_BRIDGE}${script}`;
+    doc = `${doc}${CONSOLE_BRIDGE}${SENSOR_BRIDGE_TAG}${script}`;
   }
   if (!/^<!doctype/i.test(doc.trim())) {
     doc = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"></head><body>${doc}</body></html>`;

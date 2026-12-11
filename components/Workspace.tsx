@@ -41,6 +41,7 @@ import PreviewSizeSelector from "./PreviewSizeSelector";
 import ResponsivePreviewFrame from "./ResponsivePreviewFrame";
 import { loadPreviewSize, savePreviewSize } from "@/lib/responsive-preview";
 import type { PreviewSizeId } from "@/lib/responsive-preview";
+import SensorLab from "./SensorLab";
 
 type MobileView = "file" | "editor" | "preview" | "terminal" | "visual";
 type BottomTab = "terminal" | "console" | "visual";
@@ -124,6 +125,11 @@ export default function Workspace() {
   const userIdRef = useRef<string | null>(null);
   const loadedRef = useRef(false);
   const [isDesktop, setIsDesktop] = useState(false);
+  // Laboratorium Sensor HP: ref iframe preview untuk meneruskan
+  // kejadian sensor (goyang, miring) ke kode siswa di preview.
+  const previewIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const [sensorNotice, setSensorNotice] = useState<string | null>(null);
+  const sensorNoticeTimerRef = useRef<number | null>(null);
   // Mesin Waktu: titik simpan per file aktif, cermin di ref supaya
   // pencatatan dari terminal tidak tertinggal state yang lama.
   const [snapshots, setSnapshots] = useState<CodeSnapshot[]>([]);
@@ -284,8 +290,29 @@ export default function Workspace() {
             type?: string;
             args?: string[];
             values?: InspectorValue[];
+            ms?: unknown;
           }
         | null;
+      // Laboratorium Sensor HP: kode siswa di preview meminta getar.
+      // Getar dijalankan di halaman utama karena iframe yang di-sandbox
+      // tidak selalu boleh memakai navigator.vibrate.
+      if (data?.source === "codexa-sensor" && data.type === "vibrate") {
+        try {
+          if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+            const ms = data.ms;
+            navigator.vibrate(
+              typeof ms === "number"
+                ? ms
+                : Array.isArray(ms) && ms.every((n) => typeof n === "number")
+                  ? (ms as number[])
+                  : 200,
+            );
+          }
+        } catch {
+          // Perangkat tidak bisa bergetar, abaikan diam-diam.
+        }
+        return;
+      }
       if (!data || data.source !== "codexa-preview") return;
       const values = Array.isArray(data.values) ? data.values : [];
       if (data.type === "inspect") {
@@ -324,6 +351,63 @@ export default function Workspace() {
             f.id === id ? { ...f, content, updatedAt: Date.now() } : f,
           ),
     );
+  }, []);
+
+  // Laboratorium Sensor HP: teruskan kejadian sensor ke iframe preview.
+  const postToPreview = useCallback((msg: Record<string, unknown>) => {
+    try {
+      previewIframeRef.current?.contentWindow?.postMessage(
+        { source: "codexa-sensor", ...msg },
+        "*",
+      );
+    } catch {
+      // Iframe belum siap, kejadian sensor diabaikan.
+    }
+  }, []);
+
+  // Laboratorium Sensor HP: sisipkan contoh kode ke akhir script.js
+  // lalu buka file itu di editor.
+  const insertSensorExample = (code: string) => {
+    const jsFile =
+      files?.find((f) => f.name.toLowerCase() === "script.js") ?? null;
+    if (!jsFile) {
+      setSensorNotice(
+        "Buat file script.js dulu, contoh akan disisipkan ke sana.",
+      );
+      if (sensorNoticeTimerRef.current !== null) {
+        window.clearTimeout(sensorNoticeTimerRef.current);
+      }
+      sensorNoticeTimerRef.current = window.setTimeout(
+        () => setSensorNotice(null),
+        4000,
+      );
+      return;
+    }
+    const trimmed = jsFile.content.replace(/\s+$/, "");
+    updateContent(
+      jsFile.id,
+      `${trimmed}\n\n// Contoh Sensor Lab\n${code}\n`,
+    );
+    setActiveId(jsFile.id);
+    setMobileView("editor");
+    setSensorNotice(
+      "Contoh disisipkan ke script.js. Muat ulang preview, lalu aktifkan sensor.",
+    );
+    if (sensorNoticeTimerRef.current !== null) {
+      window.clearTimeout(sensorNoticeTimerRef.current);
+    }
+    sensorNoticeTimerRef.current = window.setTimeout(
+      () => setSensorNotice(null),
+      4000,
+    );
+  };
+
+  useEffect(() => {
+    return () => {
+      if (sensorNoticeTimerRef.current !== null) {
+        window.clearTimeout(sensorNoticeTimerRef.current);
+      }
+    };
   }, []);
 
   // Mesin Waktu: kembali ke titik simpan. Versi yang sedang berjalan
@@ -765,6 +849,7 @@ export default function Workspace() {
       {previewDoc ? (
         <ResponsivePreviewFrame size={previewSize} className="min-h-0 flex-1">
           <iframe
+            ref={previewIframeRef}
             title="Preview hasil kode workspace"
             sandbox="allow-scripts"
             srcDoc={previewDoc}
@@ -977,6 +1062,12 @@ export default function Workspace() {
         onRestore={restoreToSnapshot}
         onSaveCurrent={saveCurrentVersion}
         scopeLabel="file berhasil dijalankan dari terminal (perintah run)"
+      />
+
+      <SensorLab
+        onInsertExample={insertSensorExample}
+        postToPreview={postToPreview}
+        notice={sensorNotice}
       />
 
       {isDesktop ? (

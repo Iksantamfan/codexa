@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LessonExample, LessonExercise } from "@/lib/curriculum";
 import { friendlyErrorRuntimeScript } from "@/lib/friendly-errors";
 import { highlightScript, keyToPath } from "@/lib/dom-visualizer";
@@ -53,6 +53,8 @@ import {
   snapshotKey,
 } from "@/lib/time-machine";
 import type { CodeSnapshot, SnapshotSource } from "@/lib/time-machine";
+import SensorLab from "./SensorLab";
+import { SENSOR_BRIDGE_TAG } from "@/lib/sensor-lab";
 import {
   registerOneHandActions,
   unregisterOneHandActions,
@@ -110,7 +112,7 @@ function buildSrcDoc(
       (opts.slowVars ?? []).length > 0
         ? `\n${slowVarReportScript(opts.slowVars ?? [])}`
         : "";
-    return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:ui-monospace,monospace;padding:16px;color:#221d33;background:#fff}pre{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}</style></head><body><pre id="out"></pre><script>
+    return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:ui-monospace,monospace;padding:16px;color:#221d33;background:#fff}pre{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}</style></head><body><pre id="out"></pre>${SENSOR_BRIDGE_TAG}<script>
 ${friendlyErrorRuntimeScript()}
 const out = document.getElementById('out');
 function showErr(raw){ var f = window.__codexaFriendlyError ? window.__codexaFriendlyError(raw) : null; out.textContent += (f || ('Error: ' + raw)) + '\\n'; }
@@ -195,6 +197,19 @@ export default function CodeRunner({
   };
   const doneRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  // Laboratorium Sensor HP: ref iframe preview untuk meneruskan
+  // kejadian sensor (goyang, miring) ke kode latihan.
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const postToPreview = useCallback((msg: Record<string, unknown>) => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        { source: "codexa-sensor", ...msg },
+        "*",
+      );
+    } catch {
+      // Iframe belum siap, kejadian sensor diabaikan.
+    }
+  }, []);
   const pendingSelectionRef = useRef<number | null>(null);
   // Mesin Waktu: titik simpan per latihan, cermin di ref supaya
   // pencatatan dari handler tidak tertinggal state yang lama.
@@ -262,7 +277,26 @@ export default function CodeRunner({
         source?: string;
         type?: string;
         values?: InspectorValue[];
+        ms?: unknown;
       } | null;
+      // Laboratorium Sensor HP: kode latihan meminta getar.
+      if (data && data.source === "codexa-sensor" && data.type === "vibrate") {
+        try {
+          if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+            const ms = data.ms;
+            navigator.vibrate(
+              typeof ms === "number"
+                ? ms
+                : Array.isArray(ms) && ms.every((n) => typeof n === "number")
+                  ? (ms as number[])
+                  : 200,
+            );
+          }
+        } catch {
+          // Perangkat tidak bisa bergetar, abaikan diam-diam.
+        }
+        return;
+      }
       if (!data || data.source !== "codexa-runner") return;
       const values = Array.isArray(data.values) ? data.values : [];
       if (data.type === "slowvar") {
@@ -871,6 +905,13 @@ export default function CodeRunner({
         <PhotoColorPicker onInsert={(text) => insertSymbol(text)} />
       ) : null}
 
+      {exercise.language === "javascript" ? (
+        <SensorLab
+          onInsertExample={(text) => insertSymbol(text)}
+          postToPreview={postToPreview}
+        />
+      ) : null}
+
       <HintSteps hints={exercise.hints} />
 
       <div id="codexa-preview">
@@ -899,6 +940,7 @@ export default function CodeRunner({
         ) : (
           <ResponsivePreviewFrame size={previewSize} className="relative mt-2 h-56">
             <iframe
+              ref={iframeRef}
               title="Preview hasil kode"
               sandbox="allow-scripts"
               srcDoc={srcDoc}
