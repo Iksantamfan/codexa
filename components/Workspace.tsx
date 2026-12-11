@@ -5,7 +5,16 @@ import CodeMirrorEditor from "./CodeMirrorEditor";
 import DevToolsPanel from "./DevToolsPanel";
 import FriendlyErrorText from "./FriendlyErrorText";
 import { Skeleton, WorkspaceSkeleton } from "./Skeleton";
+import TimeMachine from "./TimeMachine";
 import WorkspaceTerminal from "./WorkspaceTerminal";
+import {
+  addSnapshot,
+  loadSnapshots,
+  restoreSnapshot,
+  saveSnapshots,
+  snapshotKey,
+} from "@/lib/time-machine";
+import type { CodeSnapshot, SnapshotSource } from "@/lib/time-machine";
 import { keyToPath } from "@/lib/dom-visualizer";
 import type { DomNode, InspectorValue } from "@/lib/dom-visualizer";
 import {
@@ -76,6 +85,32 @@ export default function Workspace() {
   const userIdRef = useRef<string | null>(null);
   const loadedRef = useRef(false);
   const [isDesktop, setIsDesktop] = useState(false);
+  // Mesin Waktu: titik simpan per file aktif, cermin di ref supaya
+  // pencatatan dari terminal tidak tertinggal state yang lama.
+  const [snapshots, setSnapshots] = useState<CodeSnapshot[]>([]);
+  const snapshotsRef = useRef<CodeSnapshot[]>([]);
+  const [restoreNonce, setRestoreNonce] = useState(0);
+  const filesRef = useRef<WorkspaceFile[] | null>(null);
+  const timeKeyFor = (fileId: string) =>
+    snapshotKey("workspace", fileId);
+  const recordSnapshotForFile = (
+    fileId: string,
+    codeToSave: string,
+    source: SnapshotSource,
+  ) => {
+    const key = timeKeyFor(fileId);
+    const next = addSnapshot(loadSnapshots(key), codeToSave, source);
+    saveSnapshots(key, next);
+    if (fileId === activeId) {
+      snapshotsRef.current = next;
+      setSnapshots(next);
+    }
+  };
+  const handleRunSuccess = (fileName: string, code: string) => {
+    const f = filesRef.current?.find((x) => x.name === fileName);
+    if (!f) return;
+    recordSnapshotForFile(f.id, code, "run");
+  };
 
   // Satu layout saja yang terpasang: editor dan terminal membuat
   // instance eksternal (CodeMirror, xterm) yang tidak boleh ganda.
@@ -93,7 +128,23 @@ export default function Workspace() {
     explorerWidthRef.current = explorerWidth;
     previewWidthRef.current = previewWidth;
     terminalHeightRef.current = terminalHeight;
+    filesRef.current = files;
   });
+
+  // Mesin Waktu: muat titik simpan file aktif saat file berganti.
+  // Sinkronisasi state dari localStorage, seperti efek muat file.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (!activeId) {
+      snapshotsRef.current = [];
+      setSnapshots([]);
+      return;
+    }
+    const list = loadSnapshots(timeKeyFor(activeId));
+    snapshotsRef.current = list;
+    setSnapshots(list);
+  }, [activeId]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const activeFile = useMemo(
     () => files?.find((f) => f.id === activeId) ?? null,
@@ -231,6 +282,25 @@ export default function Workspace() {
           ),
     );
   }, []);
+
+  // Mesin Waktu: kembali ke titik simpan. Versi yang sedang berjalan
+  // ikut disimpan dulu, lalu isi editor diganti lewat restoreNonce.
+  const restoreToSnapshot = (id: string) => {
+    const file = activeFile;
+    if (!file) return;
+    const res = restoreSnapshot(snapshotsRef.current, id, file.content);
+    if (!res) return;
+    snapshotsRef.current = res.list;
+    saveSnapshots(timeKeyFor(file.id), res.list);
+    setSnapshots(res.list);
+    updateContent(file.id, res.code);
+    setRestoreNonce((n) => n + 1);
+  };
+
+  const saveCurrentVersion = () => {
+    if (!activeFile) return;
+    recordSnapshotForFile(activeFile.id, activeFile.content, "manual");
+  };
 
   const openFile = useCallback((id: string) => {
     setOpenIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
@@ -613,6 +683,7 @@ export default function Workspace() {
             language={activeFile.language}
             initialContent={activeFile.content}
             onChange={(content) => updateContent(activeFile.id, content)}
+            restoreNonce={restoreNonce}
           />
         ) : (
           <div className="flex h-full items-center justify-center p-6 text-center">
@@ -779,6 +850,7 @@ export default function Workspace() {
           <WorkspaceTerminal
             files={files}
             activeFileName={activeFile?.name ?? null}
+            onRunSuccess={handleRunSuccess}
           />
         ) : bottomTab === "console" ? (
           consolePane
@@ -850,6 +922,13 @@ export default function Workspace() {
           )}
         </div>
       </header>
+
+      <TimeMachine
+        snapshots={snapshots}
+        onRestore={restoreToSnapshot}
+        onSaveCurrent={saveCurrentVersion}
+        scopeLabel="file berhasil dijalankan dari terminal (perintah run)"
+      />
 
       {isDesktop ? (
         <div className="flex h-[calc(100dvh-215px)] min-h-[560px] flex-col overflow-hidden rounded-card border border-line bg-surface">

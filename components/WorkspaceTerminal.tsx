@@ -45,16 +45,21 @@ const RUN_TIMEOUT_MS = 5000;
 export default function WorkspaceTerminal({
   files,
   activeFileName,
+  onRunSuccess,
 }: {
   files: WorkspaceFile[];
   activeFileName: string | null;
+  /** Dipanggil saat `run` selesai tanpa error, untuk Mesin Waktu. */
+  onRunSuccess?: (fileName: string, code: string) => void;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const filesRef = useRef(files);
   const activeRef = useRef(activeFileName);
+  const onRunSuccessRef = useRef(onRunSuccess);
   useEffect(() => {
     filesRef.current = files;
     activeRef.current = activeFileName;
+    onRunSuccessRef.current = onRunSuccess;
   });
 
   useEffect(() => {
@@ -92,7 +97,9 @@ export default function WorkspaceTerminal({
         return;
       }
       currentWorker = worker;
+      let hadError = false;
       const timer = window.setTimeout(() => {
+        hadError = true;
         worker.terminate();
         currentWorker = null;
         writeLine("Waktu habis (5 detik), eksekusi dihentikan.");
@@ -104,9 +111,11 @@ export default function WorkspaceTerminal({
           window.clearTimeout(timer);
           worker.terminate();
           currentWorker = null;
+          if (!hadError) onRunSuccessRef.current?.(label, code);
           showPrompt();
           return;
         }
+        if (data.type === "error") hadError = true;
         writeLine(
           data.type === "error"
             ? formatFriendlyError(data.text ?? "")
@@ -114,6 +123,7 @@ export default function WorkspaceTerminal({
         );
       };
       worker.onerror = () => {
+        hadError = true;
         window.clearTimeout(timer);
         worker.terminate();
         currentWorker = null;

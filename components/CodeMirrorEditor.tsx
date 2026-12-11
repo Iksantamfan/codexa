@@ -26,12 +26,15 @@ export default function CodeMirrorEditor({
   language,
   initialContent,
   onChange,
+  restoreNonce,
 }: {
   fileId: string;
   fileName: string;
   language: WorkspaceLanguage;
   initialContent: string;
   onChange: (content: string) => void;
+  /** Naik setiap Mesin Waktu memulihkan versi lama ke file ini. */
+  restoreNonce?: number;
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<import("@codemirror/view").EditorView | null>(null);
@@ -193,6 +196,20 @@ export default function CodeMirrorEditor({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fileId]);
+
+  // Mesin Waktu: ganti dokumen saat versi lama dipulihkan ke file ini.
+  // Dijalankan setelah render yang membawa initialContent baru.
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view || !readyRef.current || restoreNonce === undefined) return;
+    const current = view.state.doc.toString();
+    if (current !== initialContent) {
+      view.dispatch({
+        changes: { from: 0, to: view.state.doc.length, insert: initialContent },
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restoreNonce]);
 
   // Ganti bahasa saat file aktif berganti bahasa.
   useEffect(() => {

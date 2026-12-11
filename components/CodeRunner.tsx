@@ -20,6 +20,15 @@ import CssValueSlider from "./CssValueSlider";
 import DevToolsPanel from "./DevToolsPanel";
 import HintSteps from "./HintSteps";
 import SymbolToolbar from "./SymbolToolbar";
+import TimeMachine from "./TimeMachine";
+import {
+  addSnapshot,
+  loadSnapshots,
+  restoreSnapshot,
+  saveSnapshots,
+  snapshotKey,
+} from "@/lib/time-machine";
+import type { CodeSnapshot, SnapshotSource } from "@/lib/time-machine";
 
 /**
  * Editor latihan: tulis kode, tekan Jalankan, lihat preview dan hasil cek.
@@ -137,6 +146,18 @@ export default function CodeRunner({
   const doneRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const pendingSelectionRef = useRef<number | null>(null);
+  // Mesin Waktu: titik simpan per latihan, cermin di ref supaya
+  // pencatatan dari handler tidak tertinggal state yang lama.
+  const timeKey = snapshotKey("lesson", lessonKey);
+  const [snapshots, setSnapshots] = useState<CodeSnapshot[]>([]);
+  const snapshotsRef = useRef<CodeSnapshot[]>([]);
+  const recordSnapshot = (codeToSave: string, source: SnapshotSource) => {
+    const next = addSnapshot(snapshotsRef.current, codeToSave, source);
+    if (next === snapshotsRef.current) return;
+    snapshotsRef.current = next;
+    saveSnapshots(timeKey, next);
+    setSnapshots(next);
+  };
 
   // Muat draft tersimpan setelah mount, bukan saat render awal, supaya
   // HTML server dan hasil hydrate pertama tetap sama.
@@ -149,6 +170,9 @@ export default function CodeRunner({
         doneRef.current = true;
         onExerciseDone?.(true);
       }
+      const history = loadSnapshots(timeKey);
+      snapshotsRef.current = history;
+      setSnapshots(history);
     } catch {
       // Penyimpanan tidak tersedia, pakai starter code.
     }
@@ -287,24 +311,26 @@ export default function CodeRunner({
     }
   };
 
-  const run = () => {
-    const text = renderedText(code, exercise.language);
+  const run = (codeArg?: string) => {
+    const current = codeArg ?? code;
+    const text = renderedText(current, exercise.language);
     const results: CheckResult[] = exercise.checks.map((check) => ({
       label: check.label,
       passed:
         check.kind === "code"
-          ? code.includes(check.needle)
+          ? current.includes(check.needle)
           : text.includes(check.needle),
     }));
     setChecks(results);
     setSrcDoc(
-      buildSrcDoc(code, exercise.language, { highlightPath, inspectExpr }),
+      buildSrcDoc(current, exercise.language, { highlightPath, inspectExpr }),
     );
     setLoaded(false);
     setDevValues([]);
     setInspectResult(null);
     const allPassed = results.length > 0 && results.every((r) => r.passed);
     doneRef.current = allPassed;
+    if (allPassed) recordSnapshot(current, "run");
     try {
       if (allPassed) {
         window.localStorage.setItem(doneKey, "1");
@@ -315,6 +341,23 @@ export default function CodeRunner({
       // Abaikan.
     }
     onExerciseDone?.(allPassed);
+  };
+
+  // Mesin Waktu: kembali ke titik simpan, lalu jalankan lagi supaya
+  // preview dan hasil cek langsung mengikuti versi yang dipulihkan.
+  const restoreToSnapshot = (id: string) => {
+    const res = restoreSnapshot(snapshotsRef.current, id, code);
+    if (!res) return;
+    snapshotsRef.current = res.list;
+    saveSnapshots(timeKey, res.list);
+    setSnapshots(res.list);
+    setCode(res.code);
+    run(res.code);
+  };
+
+  const saveCurrentVersion = () => {
+    const current = textareaRef.current?.value ?? code;
+    recordSnapshot(current, "manual");
   };
 
   // Slider nilai CSS: deteksi dari nilai textarea yang sedang tampil
@@ -462,7 +505,7 @@ export default function CodeRunner({
           </button>
           <button
             type="button"
-            onClick={run}
+            onClick={() => run()}
             className="min-h-11 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-accent-strong"
           >
             Jalankan
@@ -499,6 +542,13 @@ export default function CodeRunner({
           placeholder="Tulis kodemu di sini"
         />
       </div>
+
+      <TimeMachine
+        snapshots={snapshots}
+        onRestore={restoreToSnapshot}
+        onSaveCurrent={saveCurrentVersion}
+        scopeLabel="latihan berhasil dijalankan (semua cek lolos)"
+      />
 
       <HintSteps hints={exercise.hints} />
 
