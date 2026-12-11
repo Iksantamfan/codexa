@@ -1,9 +1,10 @@
 "use client";
 
-// Baris tombol simbol cepat di atas editor. Tap menyisipkan simbol di
-// posisi kursor; pasangan kurung dan tanda kutip disisipkan sepasang
-// dengan kursor di tengah. Target sentuh minimal 44px (mobile-first).
-// Dipakai di editor workspace (CodeMirror) dan editor latihan (textarea).
+// Baris tombol simbol cepat. Tap menyisipkan simbol di posisi kursor;
+// pasangan kurung dan tanda kutip disisipkan sepasang dengan kursor di
+// tengah. Target sentuh minimal 44px (mobile-first). Dipakai di editor
+// workspace (CodeMirror) dan editor latihan (textarea). Prop placement
+// mengatur garis pembatas: "top" di atas editor, "bottom" di bawah.
 
 type SymbolAction =
   | { kind: "insert"; text: string }
@@ -43,18 +44,25 @@ export default function SymbolToolbar({
   onUndo,
   onRedo,
   disabled = false,
+  placement = "top",
 }: {
   onInsert: (text: string) => void;
   onInsertPair: (open: string, close: string) => void;
   onUndo: () => void;
   onRedo: () => void;
   disabled?: boolean;
+  /** "top": garis bawah (di atas editor). "bottom": garis atas (di bawah editor). */
+  placement?: "top" | "bottom";
 }) {
   return (
     <div
       role="toolbar"
       aria-label="Simbol cepat"
-      className="flex items-center gap-1 overflow-x-auto border-b border-white/10 bg-[#211d33] px-2 py-1.5"
+      className={`flex shrink-0 items-center gap-1 overflow-x-auto bg-[#211d33] px-2 py-1.5 ${
+        placement === "bottom"
+          ? "border-t border-white/10"
+          : "border-b border-white/10"
+      }`}
     >
       {SYMBOLS.map((s) => (
         <button

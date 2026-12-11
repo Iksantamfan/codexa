@@ -65,6 +65,10 @@ export default function CodeMirrorEditor({
   const tagPairRef = useRef<TagPair | null>(null);
   const tagPairKeyRef = useRef("");
   const [formatNote, setFormatNote] = useState<string | null>(null);
+  // Dropdown "Alat editor": 4 alat (brankas snippet, pustaka aset,
+  // pengambil warna, dikte suara) disembunyikan di balik satu baris
+  // supaya tidak menumpuk di atas kode. Tertutup secara default.
+  const [toolsOpen, setToolsOpen] = useState(false);
   const onChangeRef = useRef(onChange);
   const languageRef = useRef(language);
   const readyRef = useRef(false);
@@ -449,13 +453,55 @@ export default function CodeMirrorEditor({
           Rapikan
         </button>
       </div>
-      <SymbolToolbar
-        disabled={!editorReady}
-        onInsert={(text) => insertAtCursor(text)}
-        onInsertPair={insertPair}
-        onUndo={handleUndo}
-        onRedo={handleRedo}
-      />
+      <button
+        type="button"
+        onClick={() => setToolsOpen((v) => !v)}
+        aria-expanded={toolsOpen}
+        className="flex min-h-11 w-full shrink-0 items-center justify-between border-b border-white/10 px-4 text-left text-sm font-semibold text-white/85"
+      >
+        <span>Alat editor</span>
+        <span
+          className="text-xs font-medium text-white/50"
+          aria-hidden="true"
+        >
+          {toolsOpen
+            ? "Tutup"
+            : language !== "javascript"
+              ? "Snippet, aset, warna, suara"
+              : "Snippet dan suara"}
+        </span>
+      </button>
+      {toolsOpen ? (
+        <div className="max-h-[50%] shrink-0 overflow-y-auto border-b border-white/10">
+          <SnippetVault
+            variant="dark"
+            language={language as SnippetCategory}
+            getCodeToSave={getSnippetCode}
+            onInsert={(text) => insertAtCursor(text)}
+          />
+          {language !== "javascript" ? (
+            <AssetLibrary
+              variant="dark"
+              language={language}
+              onInsert={(text) => insertAtCursor(text)}
+            />
+          ) : null}
+          {language !== "javascript" ? (
+            <PhotoColorPicker
+              variant="dark"
+              onInsert={(text) => insertAtCursor(text)}
+            />
+          ) : null}
+          <VoiceDictation
+            variant="dark"
+            language={language}
+            onInsert={(text, cursorOffset) =>
+              insertAtCursor(text, cursorOffset)
+            }
+            onUndo={handleUndo}
+          />
+        </div>
+      ) : null}
       {cssValue !== null ? (
         <CssValueSlider
           token={cssValue}
@@ -470,32 +516,15 @@ export default function CodeMirrorEditor({
           onJump={jumpToTag}
         />
       ) : null}
-      <SnippetVault
-        variant="dark"
-        language={language as SnippetCategory}
-        getCodeToSave={getSnippetCode}
-        onInsert={(text) => insertAtCursor(text)}
-      />
-      {language !== "javascript" ? (
-        <AssetLibrary
-          variant="dark"
-          language={language}
-          onInsert={(text) => insertAtCursor(text)}
-        />
-      ) : null}
-      {language !== "javascript" ? (
-        <PhotoColorPicker
-          variant="dark"
-          onInsert={(text) => insertAtCursor(text)}
-        />
-      ) : null}
-      <VoiceDictation
-        variant="dark"
-        language={language}
-        onInsert={(text, cursorOffset) => insertAtCursor(text, cursorOffset)}
-        onUndo={handleUndo}
-      />
       <div ref={hostRef} className="min-h-0 flex-1 overflow-hidden" />
+      <SymbolToolbar
+        placement="bottom"
+        disabled={!editorReady}
+        onInsert={(text) => insertAtCursor(text)}
+        onInsertPair={insertPair}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+      />
     </div>
   );
 }
