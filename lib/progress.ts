@@ -1,9 +1,22 @@
 import { PATHS, totalLessons } from "./curriculum";
+import {
+  defaultGoalState,
+  mergeDailyCounts,
+  mergeGoalStates,
+  normalizeDailyCounts,
+  normalizeGoalState,
+  type DailyCounts,
+  type GoalState,
+} from "./daily-goal";
 
 export type ProgressState = {
   completed: string[]; // kunci "pathId/lessonId"
   activity: string[]; // tanggal ISO YYYY-MM-DD saat belajar
   xp: number;
+  /** Pelajaran selesai per tanggal, untuk target harian. */
+  daily: DailyCounts;
+  /** Target harian + saldo freeze. */
+  goal: GoalState;
 };
 
 export const XP_PER_LESSON = 10;
@@ -27,6 +40,9 @@ function loadFromKey(key: string): ProgressState {
       completed: parsed.completed,
       activity: parsed.activity,
       xp: typeof parsed.xp === "number" ? parsed.xp : parsed.completed.length * XP_PER_LESSON,
+      // Data lama belum punya field ini, kembali ke default.
+      daily: normalizeDailyCounts(parsed.daily),
+      goal: normalizeGoalState(parsed.goal),
     };
   } catch {
     return emptyProgress();
@@ -47,7 +63,7 @@ function todayKey(date: Date = new Date()): string {
 }
 
 export function emptyProgress(): ProgressState {
-  return { completed: [], activity: [], xp: 0 };
+  return { completed: [], activity: [], xp: 0, daily: {}, goal: defaultGoalState() };
 }
 
 export function lessonKey(pathId: string, lessonId: string): string {
@@ -83,10 +99,11 @@ export function clearGuestProgress(): void {
 }
 
 /** Gabung dua progres tanpa menimpa: gabungan pelajaran selesai dan
- * hari aktif, XP dihitung ulang dari jumlah pelajaran. */
+ * hari aktif, XP dihitung ulang dari jumlah pelajaran. Hitungan harian
+ * diambil nilai terbesar per tanggal, state target + freeze digabung. */
 export function mergeProgressStates(
-  a: { completed: string[]; activity: string[] },
-  b: { completed: string[]; activity: string[] },
+  a: { completed: string[]; activity: string[]; daily?: DailyCounts; goal?: GoalState | null },
+  b: { completed: string[]; activity: string[]; daily?: DailyCounts; goal?: GoalState | null },
 ): ProgressState {
   const completed = Array.from(new Set([...a.completed, ...b.completed]));
   const activity = Array.from(new Set([...a.activity, ...b.activity]));
@@ -94,6 +111,14 @@ export function mergeProgressStates(
     completed,
     activity,
     xp: completed.length * XP_PER_LESSON,
+    daily: mergeDailyCounts(
+      normalizeDailyCounts(a.daily),
+      normalizeDailyCounts(b.daily),
+    ),
+    goal: mergeGoalStates(
+      normalizeGoalState(a.goal),
+      normalizeGoalState(b.goal),
+    ),
   };
 }
 
@@ -113,6 +138,11 @@ export function markCompleted(
     completed: [...state.completed, key],
     activity: state.activity.includes(today) ? state.activity : [...state.activity, today],
     xp: state.xp + XP_PER_LESSON,
+    // Hitungan harian naik tiap pelajaran selesai. Kalau pelajaran yang
+    // sama dicentang ulang setelah dihapus centangnya, hitungan naik lagi;
+    // ini sengaja dibiarkan sederhana karena jarang terjadi.
+    daily: { ...state.daily, [today]: (state.daily[today] ?? 0) + 1 },
+    goal: state.goal,
   };
 }
 

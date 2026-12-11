@@ -3,9 +3,15 @@ import {
   loadGuestProgress,
   type ProgressState,
 } from "./progress";
+import {
+  defaultGoalState,
+  goalStateChanged,
+  mergeGoalStates,
+} from "./daily-goal";
 import { loadQuizLocal, quizLocalKey } from "./quiz-progress";
 import {
   loadRemoteProgress,
+  saveGoalRemote,
   saveLessonRemote,
   saveQuizResultRemote,
 } from "./supabase/sync";
@@ -41,10 +47,12 @@ export async function migrateGuestProgress(): Promise<ProgressState | null> {
   if (typeof window === "undefined") return null;
   const guest = loadGuestProgress();
   const guestQuiz = loadQuizLocal(GUEST_LESSON_PATH, GUEST_LESSON_ID);
+  const guestGoalChanged = goalStateChanged(guest.goal, defaultGoalState());
   if (
     guest.completed.length === 0 &&
     guest.activity.length === 0 &&
-    !guestQuiz
+    !guestQuiz &&
+    !guestGoalChanged
   ) {
     return null;
   }
@@ -56,6 +64,13 @@ export async function migrateGuestProgress(): Promise<ProgressState | null> {
   for (const key of missing) {
     const [pathId, lessonId] = key.split("/");
     if (pathId && lessonId) await saveLessonRemote(pathId, lessonId, true);
+  }
+  // Target harian dan freeze tamu ikut pindah ke akun, digabung dengan
+  // yang sudah ada di akun supaya tidak ada yang tertimpa.
+  if (guestGoalChanged) {
+    await saveGoalRemote(
+      mergeGoalStates(guest.goal, remote.goal ?? defaultGoalState()),
+    );
   }
   if (guestQuiz) {
     await saveQuizResultRemote(

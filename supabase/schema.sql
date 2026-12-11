@@ -8,6 +8,11 @@
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   display_name text,
+  -- Fitur Argon 7: target harian + streak freeze.
+  daily_goal integer not null default 1,
+  streak_freezes integer not null default 0,
+  freeze_used_dates text[] not null default '{}',
+  freeze_milestone integer not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -27,6 +32,8 @@ create table if not exists public.activity_days (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users (id) on delete cascade,
   day date not null,
+  -- Fitur Argon 7: jumlah pelajaran selesai hari itu, untuk target harian.
+  lessons_done integer not null default 1,
   unique (user_id, day)
 );
 

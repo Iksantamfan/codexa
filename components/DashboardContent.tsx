@@ -7,7 +7,6 @@ import { Badge, Card, ProgressBar, ProgressRing, SectionTitle } from "@/componen
 import { Skeleton } from "@/components/Skeleton";
 import { SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import {
-  computeStreak,
   levelFromXp,
   nextLesson,
   overallPercent,
@@ -15,6 +14,7 @@ import {
   pathPercent,
   xpIntoLevel,
 } from "@/lib/progress";
+import { evaluateDailyGoal, MAX_DAILY_GOAL, MIN_DAILY_GOAL } from "@/lib/daily-goal";
 import { PATHS, PROJECTS, getLesson, totalLessons, type Path } from "@/lib/curriculum";
 
 function todayLabel(date: Date): string {
@@ -64,6 +64,14 @@ function thumbLabel(pathId: string): string {
   if (pathId === "css") return "CSS";
   if (pathId === "javascript") return "JS";
   return "</>";
+}
+
+function SnowflakeIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className={className ?? "h-5 w-5"} aria-hidden="true">
+      <path d="M12 2v20M4 6l16 12M20 6 4 18M12 2 9.5 4.5M12 2l2.5 2.5M12 22l-2.5-2.5M12 22l2.5-2.5" />
+    </svg>
+  );
 }
 
 function FlameIcon({ className }: { className?: string }) {
@@ -143,7 +151,7 @@ function StarterCodeWindow({ path }: { path: Path }) {
 }
 
 export default function DashboardContent({ userName }: { userName: string }) {
-  const { progress, loaded } = useProgress();
+  const { progress, loaded, setDailyGoal } = useProgress();
   // Tanggal dihitung setelah mount agar prerender statis tidak memakai waktu build.
   const [now, setNow] = useState<Date | null>(null);
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -157,7 +165,12 @@ export default function DashboardContent({ userName }: { userName: string }) {
   const percent = overallPercent(progress);
   const done = progress.completed.length;
   const total = totalLessons();
-  const streak = now ? computeStreak(progress.activity, now) : 0;
+  const dailyEval = now ? evaluateDailyGoal(progress.daily, progress.goal, now) : null;
+  const streak = dailyEval?.streak ?? 0;
+  const frozenSet = new Set(dailyEval?.frozenInStreak ?? []);
+  const todayPercent = dailyEval
+    ? Math.min(100, Math.round((dailyEval.todayCount / dailyEval.todayGoal) * 100))
+    : 0;
   const level = levelFromXp(progress.xp);
   const xpInLevel = xpIntoLevel(progress.xp);
   const activitySet = new Set(progress.activity);
@@ -555,9 +568,19 @@ export default function DashboardContent({ userName }: { userName: string }) {
                   <div key={d.key} className="flex flex-1 flex-col items-center gap-1.5">
                     <span
                       className={`w-full rounded-md ${
-                        activitySet.has(d.key) ? "h-10 bg-accent" : "h-3.5 bg-surface-soft"
+                        activitySet.has(d.key)
+                          ? "h-10 bg-accent"
+                          : frozenSet.has(d.key)
+                            ? "h-10 bg-accent/40"
+                            : "h-3.5 bg-surface-soft"
                       }`}
-                      title={activitySet.has(d.key) ? "Belajar" : "Belum ada aktivitas"}
+                      title={
+                        activitySet.has(d.key)
+                          ? "Belajar"
+                          : frozenSet.has(d.key)
+                            ? "Ditutup freeze"
+                            : "Belum ada aktivitas"
+                      }
                     />
                     <span className="text-[11px] text-muted">{d.label}</span>
                   </div>
@@ -571,6 +594,78 @@ export default function DashboardContent({ userName }: { userName: string }) {
                 ))
               )}
             </div>
+
+            {/* Target harian + freeze */}
+            {loaded && dailyEval ? (
+              <div className="mt-5 border-t border-line pt-5">
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-semibold text-ink">Target hari ini</span>
+                  <span className="text-muted">
+                    {dailyEval.todayCount}/{dailyEval.todayGoal} pelajaran
+                  </span>
+                </div>
+                <div className="mt-2">
+                  <ProgressBar percent={todayPercent} />
+                </div>
+                <p className="mt-2 text-sm text-muted">
+                  {dailyEval.todayMet
+                    ? "Target hari ini tercapai, kerja bagus."
+                    : dailyEval.todayCount === 0
+                      ? `Selesaikan ${dailyEval.todayGoal} pelajaran hari ini untuk mencapai target.`
+                      : `Kurang ${dailyEval.todayGoal - dailyEval.todayCount} pelajaran lagi untuk mencapai target hari ini.`}
+                </p>
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  <span className="text-sm text-muted">Target harian:</span>
+                  {[MIN_DAILY_GOAL, 2, MAX_DAILY_GOAL].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setDailyGoal(n)}
+                      aria-pressed={dailyEval.todayGoal === n}
+                      className={`min-h-10 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
+                        dailyEval.todayGoal === n
+                          ? "bg-accent text-white"
+                          : "border border-line bg-surface text-ink hover:border-line-strong"
+                      }`}
+                    >
+                      {n}
+                    </button>
+                  ))}
+                  <span className="text-xs text-muted">pelajaran per hari</span>
+                </div>
+                <div className="mt-4 flex items-start gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent-ink">
+                    <SnowflakeIcon className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-ink">
+                      Freeze: {dailyEval.freezes}
+                    </span>
+                    <span className="block text-xs leading-relaxed text-muted">
+                      1 freeze tiap 7 hari streak, maksimal 2. Otomatis
+                      terpakai saat satu hari terlewat.
+                    </span>
+                  </span>
+                </div>
+                {dailyEval.savedYesterday ? (
+                  <p className="mt-3 rounded-lg bg-accent-soft px-3.5 py-2.5 text-sm text-accent-ink">
+                    Kemarin kamu tidak belajar, tapi freeze menyelamatkan
+                    streak kamu.
+                  </p>
+                ) : dailyEval.savedByFreeze ? (
+                  <p className="mt-3 text-sm text-muted">
+                    Streak ini memakai {dailyEval.frozenInStreak.length} hari
+                    yang ditutup freeze.
+                  </p>
+                ) : null}
+              </div>
+            ) : (
+              <div className="mt-5 border-t border-line pt-5">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="mt-2 h-2 w-full rounded-full" />
+                <Skeleton className="mt-2 h-4 w-56 max-w-full" />
+              </div>
+            )}
           </Card>
 
           <section>

@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import {
   emptyProgress,
   loadGuestProgress,
@@ -12,10 +12,16 @@ import {
   saveProgress,
   type ProgressState,
 } from "@/lib/progress";
+import {
+  clampGoal,
+  evaluateDailyGoal,
+  goalStateChanged,
+} from "@/lib/daily-goal";
 import { migrateGuestProgress } from "@/lib/guest";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import {
   loadRemoteProgress,
+  saveGoalRemote,
   saveLessonRemote,
 } from "@/lib/supabase/sync";
 
@@ -27,6 +33,8 @@ type ProgressContextValue = {
   isGuest: boolean;
   toggleLesson: (pathId: string, lessonId: string) => void;
   isDone: (pathId: string, lessonId: string) => boolean;
+  /** Ubah target harian (1-3 pelajaran), tersimpan lokal dan ke akun. */
+  setDailyGoal: (goal: number) => void;
 };
 
 const ProgressContext = createContext<ProgressContextValue | null>(null);
@@ -115,6 +123,33 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     else saveProgress(progress);
   }, [progress, loaded, store]);
 
+  // Evaluasi target harian + freeze tiap progres berubah: freeze yang
+  // terpakai dan freeze baru dari milestone disimpan ke state. Evaluasi
+  // bersifat idempotent, jadi tidak ada putaran simpan.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (!loaded) return;
+    const result = evaluateDailyGoal(progress.daily, progress.goal, new Date());
+    if (!goalStateChanged(progress.goal, result.goalState)) return;
+    setProgress((prev) => {
+      const r = evaluateDailyGoal(prev.daily, prev.goal, new Date());
+      return goalStateChanged(prev.goal, r.goalState)
+        ? { ...prev, goal: r.goalState }
+        : prev;
+    });
+  }, [progress, loaded]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  // Satu-satunya tempat state target + freeze dikirim ke akun: tiap kali
+  // state itu berubah (ganti target, freeze terpakai, freeze baru).
+  const savedGoalRef = useRef(progress.goal);
+  useEffect(() => {
+    if (!loaded) return;
+    if (!goalStateChanged(savedGoalRef.current, progress.goal)) return;
+    savedGoalRef.current = progress.goal;
+    saveGoalRemote(progress.goal);
+  }, [progress.goal, loaded]);
+
   const toggleLesson = (pathId: string, lessonId: string) => {
     const key = `${pathId}/${lessonId}`;
     const done = !progress.completed.includes(key);
@@ -131,6 +166,14 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const isDone = (pathId: string, lessonId: string) =>
     progress.completed.includes(`${pathId}/${lessonId}`);
 
+  const setDailyGoal = (goal: number) => {
+    const clamped = clampGoal(goal);
+    setProgress((prev) => {
+      if (prev.goal.goal === clamped) return prev;
+      return { ...prev, goal: { ...prev.goal, goal: clamped } };
+    });
+  };
+
   return (
     <ProgressContext.Provider
       value={{
@@ -139,6 +182,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
         isGuest: SUPABASE_CONFIGURED && store === "guest",
         toggleLesson,
         isDone,
+        setDailyGoal,
       }}
     >
       {children}

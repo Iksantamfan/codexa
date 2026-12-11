@@ -3,6 +3,8 @@
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { Card, SectionTitle } from "@/components/ui";
+import { useProgress } from "@/components/ProgressProvider";
+import { MAX_DAILY_GOAL, MIN_DAILY_GOAL } from "@/lib/daily-goal";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import {
   getInstallSnapshot,
@@ -99,6 +101,44 @@ function AppInstallCard() {
           langsung.
         </p>
       )}
+    </Card>
+  );
+}
+
+function DailyGoalSettings() {
+  const { progress, loaded, setDailyGoal } = useProgress();
+  const goal = progress.goal.goal;
+  return (
+    <Card className="p-5 sm:p-6">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm text-muted">Target harian:</span>
+        {[MIN_DAILY_GOAL, 2, MAX_DAILY_GOAL].map((n) => (
+          <button
+            key={n}
+            type="button"
+            onClick={() => setDailyGoal(n)}
+            aria-pressed={loaded && goal === n}
+            className={`min-h-10 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
+              loaded && goal === n
+                ? "bg-accent text-white"
+                : "border border-line bg-surface text-ink hover:border-line-strong"
+            }`}
+          >
+            {n}
+          </button>
+        ))}
+        <span className="text-sm text-muted">pelajaran per hari</span>
+      </div>
+      <p className="mt-3 text-sm leading-relaxed text-muted">
+        Target ringan supaya konsisten setiap hari. Streak dihitung dari
+        hari-hari yang targetnya tercapai.
+      </p>
+      <p className="mt-2 text-sm leading-relaxed text-muted">
+        Freeze: {loaded ? progress.goal.freezes : 0} tersedia. Kamu dapat 1
+        freeze tiap 7 hari streak, maksimal 2. Kalau satu hari terlewat,
+        freeze otomatis terpakai dan streak tetap jalan. Freeze yang sudah
+        terpakai tidak kembali.
+      </p>
     </Card>
   );
 }
@@ -221,6 +261,11 @@ export default function SettingsContent({
             </div>
           </form>
         </Card>
+      </section>
+
+      <section>
+        <SectionTitle title="Target harian" />
+        <DailyGoalSettings />
       </section>
 
       <section>

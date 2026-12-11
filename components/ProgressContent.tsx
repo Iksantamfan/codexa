@@ -6,13 +6,13 @@ import { useProgress } from "@/components/ProgressProvider";
 import { Card, EmptyState, ProgressBar, SectionTitle } from "@/components/ui";
 import { Skeleton } from "@/components/Skeleton";
 import {
-  computeStreak,
   levelFromXp,
   overallPercent,
   pathCompletedCount,
   pathPercent,
   xpIntoLevel,
 } from "@/lib/progress";
+import { evaluateDailyGoal } from "@/lib/daily-goal";
 import { PATHS, getLesson, totalLessons } from "@/lib/curriculum";
 
 function last28Days(ref: Date): string[] {
@@ -37,7 +37,9 @@ export default function ProgressContent() {
   const percent = overallPercent(progress);
   const level = levelFromXp(progress.xp);
   const xpInLevel = xpIntoLevel(progress.xp);
-  const streak = now ? computeStreak(progress.activity, now) : 0;
+  const dailyEval = now ? evaluateDailyGoal(progress.daily, progress.goal, now) : null;
+  const streak = dailyEval?.streak ?? 0;
+  const frozenSet = new Set(dailyEval?.frozenInStreak ?? []);
   const activitySet = new Set(progress.activity);
   const days = now ? last28Days(now) : [];
 
@@ -87,6 +89,12 @@ export default function ProgressContent() {
                 ? "Selesaikan satu pelajaran hari ini untuk memulai streak."
                 : "Pertahankan dengan belajar setiap hari."}
             </p>
+            {dailyEval ? (
+              <p className="mt-1 text-sm text-muted">
+                Target harian: {dailyEval.todayCount}/{dailyEval.todayGoal} pelajaran
+                {" • "}Freeze: {dailyEval.freezes}
+              </p>
+            ) : null}
           </div>
         </div>
         ) : (
@@ -154,15 +162,26 @@ export default function ProgressContent() {
             {days.map((day) => (
               <span
                 key={day}
-                title={day}
+                title={
+                  activitySet.has(day)
+                    ? `${day}: belajar`
+                    : frozenSet.has(day)
+                      ? `${day}: ditutup freeze`
+                      : day
+                }
                 className={`aspect-square w-full rounded-md ${
-                  activitySet.has(day) ? "bg-accent" : "bg-surface-soft"
+                  activitySet.has(day)
+                    ? "bg-accent"
+                    : frozenSet.has(day)
+                      ? "bg-accent/40"
+                      : "bg-surface-soft"
                 }`}
               />
             ))}
           </div>
           <p className="mt-3 text-xs text-muted">
             Kotak ungu berarti ada aktivitas belajar pada tanggal tersebut.
+            Kotak ungu muda berarti hari itu ditutup freeze.
           </p>
         </Card>
       </section>
