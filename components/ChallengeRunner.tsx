@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import CodeMirrorEditor from "./CodeMirrorEditor";
+import FriendlyErrorText from "./FriendlyErrorText";
+import HintSteps from "./HintSteps";
 import { Badge } from "./ui";
 import type { Challenge } from "@/lib/challenges";
 import { LEVEL_LABEL } from "@/lib/challenges";
@@ -43,7 +45,6 @@ export default function ChallengeRunner({ challenge }: { challenge: Challenge })
   const [grading, setGrading] = useState(false);
   const [graded, setGraded] = useState(false);
   const [passedBefore, setPassedBefore] = useState(false);
-  const [showHint, setShowHint] = useState(false);
   const [savedNote, setSavedNote] = useState("");
   const [previewLoaded, setPreviewLoaded] = useState(false);
   const codeRef = useRef(code);
@@ -183,21 +184,9 @@ export default function ChallengeRunner({ challenge }: { challenge: Challenge })
         >
           Reset kode
         </button>
-        <button
-          type="button"
-          onClick={() => setShowHint((v) => !v)}
-          className="min-h-11 rounded-lg border border-line bg-surface px-4 py-2.5 text-sm font-medium text-ink-soft transition-colors hover:bg-surface-soft"
-          aria-expanded={showHint}
-        >
-          {showHint ? "Sembunyikan petunjuk" : "Lihat petunjuk"}
-        </button>
       </div>
 
-      {showHint ? (
-        <p className="rounded-lg bg-accent-soft px-4 py-3 text-sm leading-relaxed text-accent-ink">
-          Petunjuk: {challenge.hint}
-        </p>
-      ) : null}
+      <HintSteps hints={challenge.hints} />
 
       {previewDoc !== null ? (
         <div>
@@ -240,9 +229,10 @@ export default function ChallengeRunner({ challenge }: { challenge: Challenge })
                 <span className="text-ink-soft">
                   {test.label}
                   {result && !result.passed && result.error ? (
-                    <span className="block text-xs text-danger">
-                      {result.error}
-                    </span>
+                    <FriendlyErrorText
+                      raw={result.error}
+                      className="block text-xs text-danger"
+                    />
                   ) : null}
                   {result && !result.passed && result.actual !== undefined ? (
                     <span className="block text-xs text-muted">

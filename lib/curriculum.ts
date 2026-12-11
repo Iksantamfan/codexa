@@ -20,6 +20,7 @@ export type LessonExercise = {
   instructions: string;
   starterCode: string;
   expectedOutput: string;
+  hints: string[];
   checks: LessonCheck[];
 };
 
@@ -112,6 +113,7 @@ export const PATHS: Path[] = [
           starterCode: "<!-- Tulis kodemu di sini -->\n",
           expectedOutput:
             "Halaman menampilkan judul besar Halo, Codexa dan satu paragraf di bawahnya.",
+          hints: ["Judul besar memakai satu tag, paragraf memakai tag lain. Keduanya sudah dibahas di materi di atas.", "Judulnya pakai h1 berisi Halo, Codexa, paragrafnya pakai p berisi satu kalimat tentang dirimu."],
           checks: [
             { label: "Ada tag h1 di kodemu", kind: "code", needle: "<h1>" },
             {
@@ -229,6 +231,7 @@ export const PATHS: Path[] = [
 `,
           expectedOutput:
             "Tab preview berjudul Belajar HTML dan halaman menampilkan judul Halaman Pertamaku.",
+          hints: ["Kerangka dokumen punya bagian head untuk title dan body untuk konten yang tampil.", "Isi title dengan Belajar HTML, lalu di dalam body tulis h1 bertuliskan Halaman Pertamaku."],
           checks: [
             {
               label: "Doctype ada di baris pertama",
@@ -328,6 +331,7 @@ export const PATHS: Path[] = [
           starterCode: "<!-- Buat link dan gambar di sini -->\n",
           expectedOutput:
             "Halaman menampilkan link Lanjut Belajar dan sebuah gambar.",
+          hints: ["Link dan gambar sama-sama butuh atribut untuk bekerja.", "Buat a dengan href ke /learn dan teks Lanjut Belajar, lalu img dengan alt yang menjelaskan isi gambar."],
           checks: [
             {
               label: "Ada tag link dengan href",
@@ -424,6 +428,7 @@ export const PATHS: Path[] = [
           starterCode: "<!-- Tulis kodemu di sini -->\n",
           expectedOutput:
             "Halaman menampilkan judul Tentang Saya, subjudul Hobi Saya, dan satu paragraf tentang hobimu.",
+          hints: ["Judul besar dan subjudul memakai level heading yang berbeda.", "h1 berisi Tentang Saya, h2 berisi Hobi Saya, lalu p berisi satu atau dua kalimat tentang hobimu."],
           checks: [
             { label: "Ada tag h1 di kodemu", kind: "code", needle: "<h1>" },
             {
@@ -515,6 +520,7 @@ export const PATHS: Path[] = [
           starterCode: "<!-- Buat link dan gambar di sini -->\n",
           expectedOutput:
             "Halaman menampilkan paragraf berisi link Kunjungi Codexa dan sebuah gambar.",
+          hints: ["Link bisa ditaruh di dalam paragraf, gambar ditulis sebagai tag sendiri.", "Di dalam p tulis a dengan href ke /learn dan teks Kunjungi Codexa, lalu tambahkan img dengan alt."],
           checks: [
             {
               label: "Ada tag link dengan href",
@@ -624,6 +630,7 @@ export const PATHS: Path[] = [
           starterCode: "<!-- Buat list di sini -->\n",
           expectedOutput:
             "Halaman menampilkan daftar buah dengan bullet dan daftar langkah dengan nomor.",
+          hints: ["Daftar tidak berurutan dan daftar berurutan memakai tag pembungkus yang berbeda.", "ul berisi tiga li: Apel, Mangga, Pisang. Di bawahnya ol berisi dua li langkah memakan buah."],
           checks: [
             {
               label: "Ada unordered list di kodemu",
@@ -735,6 +742,7 @@ export const PATHS: Path[] = [
           starterCode: "<!-- Buat tabel di sini -->\n",
           expectedOutput:
             "Halaman menampilkan tabel jadwal dengan kolom Hari dan Materi serta dua baris data.",
+          hints: ["Tabel disusun dari baris, tiap baris berisi sel. Baris pertama biasanya sel header.", "Buat table dengan th Hari dan Materi, lalu dua baris tr berisi Senin, HTML dan Selasa, CSS."],
           checks: [
             {
               label: "Ada tag table di kodemu",
@@ -839,6 +847,7 @@ export const PATHS: Path[] = [
           starterCode: "<!-- Buat form di sini -->\n",
           expectedOutput:
             "Halaman menampilkan form pendaftaran dengan dua kolom input dan tombol Daftar.",
+          hints: ["Form membungkus semua isian, tiap label terhubung ke input lewat atribut for dan id.", "Buat form dengan action /daftar, label Nama dan Email yang terhubung ke input, lalu button Daftar."],
           checks: [
             {
               label: "Ada tag form di kodemu",
@@ -951,6 +960,7 @@ export const PATHS: Path[] = [
           starterCode: "<!-- Susun kerangka halaman di sini -->\n",
           expectedOutput:
             "Halaman menampilkan kerangka blog dengan header, navigasi, konten utama, dan footer.",
+          hints: ["Tag semantik menjelaskan peran tiap bagian halaman, bukan cuma tampilannya.", "header berisi h1 Blog Saya, nav berisi link ke /learn, main berisi article dengan h2, footer berisi teks Blog Saya 2026."],
           checks: [
             {
               label: "Ada tag header di kodemu",
@@ -1064,6 +1074,7 @@ p {
           starterCode: "/* Tulis kodemu di sini */\n",
           expectedOutput:
             "Judul tampil berwarna ungu dan paragraf tampil dengan huruf yang lebih besar.",
+          hints: ["Warna dan ukuran huruf diatur lewat properti CSS di dalam selector.", "Selector h1 diisi color: #6d28d9; dan selector p diisi font-size: 18px."],
           checks: [
             { label: "Ada properti color di kodemu", kind: "code", needle: "color" },
             {
@@ -1171,6 +1182,7 @@ a:hover {
           starterCode: "/* Tulis kodemu di sini */\n",
           expectedOutput:
             "Judul tampil berwarna biru dan link berubah warna saat kursor berada di atasnya.",
+          hints: ["Satu selector untuk semua judul, satu pseudo-class untuk keadaan saat kursor di atas link.", "h1 diisi color: #2563eb; lalu a:hover diisi warna yang berbeda."],
           checks: [
             { label: "Ada selector h1 di kodemu", kind: "code", needle: "h1" },
             { label: "Ada properti color di kodemu", kind: "code", needle: "color" },
@@ -1272,6 +1284,7 @@ p {
           starterCode: "/* Tulis kodemu di sini */\n",
           expectedOutput:
             "Judul tampil berwarna biru gelap dan besar, paragraf tampil dengan jarak antar baris yang lega.",
+          hints: ["Tiga properti sekaligus: warna, ukuran huruf, dan jarak antar baris.", "h1 diisi color: #1e3a8a; dan font-size: 32px; lalu p diisi line-height: 1.8."],
           checks: [
             { label: "Ada properti color di kodemu", kind: "code", needle: "color" },
             {
@@ -1379,6 +1392,7 @@ p {
           starterCode: "/* Tulis kodemu di sini */\n",
           expectedOutput:
             "Paragraf tampil dengan ruang di dalam dan garis ungu di sekelilingnya.",
+          hints: ["Padding memberi ruang di dalam kotak, border memberi garis tepi.", "p diisi padding: 16px; dan border: 2px solid #6d28d9; lalu * diisi box-sizing: border-box."],
           checks: [
             { label: "Ada properti padding di kodemu", kind: "code", needle: "padding" },
             { label: "Ada properti border di kodemu", kind: "code", needle: "border" },
@@ -1477,6 +1491,7 @@ p {
           starterCode: "/* Tulis kodemu di sini */\n",
           expectedOutput:
             "Ada jarak yang lega antara judul dan paragraf, dan teks paragraf tidak menempel pada tepinya.",
+          hints: ["Margin memberi jarak di luar kotak, padding memberi ruang di dalam.", "h1 diisi margin-bottom: 24px; dan p diisi padding: 16px."],
           checks: [
             {
               label: "Ada properti margin-bottom di kodemu",
@@ -1585,6 +1600,7 @@ p {
             "Ubah link contoh menjadi tombol dengan display inline-block, padding 12px, dan background-color #6d28d9.",
           starterCode: "/* Tulis kodemu di sini */\n",
           expectedOutput: "Link tampil seperti tombol ungu yang bisa diklik.",
+          hints: ["Link biasa tampil sebaris, ubah display-nya supaya bisa diberi padding dan background.", "a diisi display: inline-block; padding: 12px; dan background-color: #6d28d9."],
           checks: [
             { label: "Ada properti display di kodemu", kind: "code", needle: "display" },
             {
@@ -1685,6 +1701,7 @@ p {
           starterCode: "/* Tulis kodemu di sini */\n",
           expectedOutput:
             "Judul, paragraf, dan link tersusun vertikal, rata tengah, dengan jarak yang sama antar elemen.",
+          hints: ["Flex butuh tiga hal: jadi flex container, arah susunan, dan cara meratakan isinya.", "body diisi display: flex; flex-direction: column; align-items: center; dan gap: 16px."],
           checks: [
             { label: "Ada properti display di kodemu", kind: "code", needle: "display" },
             {
@@ -1792,6 +1809,7 @@ h1 {
           starterCode: "/* Tulis kodemu di sini */\n",
           expectedOutput:
             "Judul membentang penuh di atas, paragraf dan link berdampingan di bawahnya.",
+          hints: ["Grid diatur dari wadahnya: jumlah kolom, jarak antar sel, lalu posisi tiap item.", "body diisi display: grid; grid-template-columns: 1fr 1fr; dan gap: 16px; lalu h1 diisi grid-column: 1 / 3."],
           checks: [
             { label: "Ada properti display di kodemu", kind: "code", needle: "display" },
             {
@@ -1907,6 +1925,7 @@ p {
           starterCode: "/* Tulis kodemu di sini */\n",
           expectedOutput:
             "Pada layar kecil, judul dan paragraf tampil lebih kecil; pada layar besar, ukurannya tetap seperti semula.",
+          hints: ["Media query membungkus aturan yang hanya berlaku di layar selebar tertentu.", "Tulis @media (max-width: 600px) { h1 { font-size: 24px; } p { font-size: 16px; } }."],
           checks: [
             { label: "Ada media query di kodemu", kind: "code", needle: "@media" },
             {
@@ -2029,6 +2048,7 @@ h1 {
           starterCode: "/* Tulis kodemu di sini */\n",
           expectedOutput:
             "Link berubah warna dengan halus saat di-hover dan judul berdenyut pelan tanpa henti.",
+          hints: ["Transisi menghaluskan perubahan saat hover, keyframes mengatur gerakan berulang.", "a diisi transition: 0.3s; lalu buat @keyframes denyut yang mengubah scale judul dan pasang dengan animation: denyut 2s infinite."],
           checks: [
             {
               label: "Ada properti transition di kodemu",
@@ -2145,6 +2165,7 @@ console.log("Halo, " + nama + "! Selamat belajar JavaScript.");`,
           starterCode: "// Tulis kodemu di sini\n",
           expectedOutput:
             "Console menampilkan sapaan Halo, diikuti namamu dan kotamu, misalnya Halo, Iksan dari Jakarta.",
+          hints: ["Variabel const menyimpan nilai yang tidak berubah, console.log menampilkan hasil.", "Tulis const nama = \"namamu\"; dan const kota = \"kotamu\"; lalu console.log(\"Halo, \" + nama + \" dari \" + kota)."],
           checks: [
             { label: "Ada variabel const di kodemu", kind: "code", needle: "const" },
             { label: "Ada console.log di kodemu", kind: "code", needle: "console.log" },
@@ -2239,6 +2260,7 @@ console.log(namaSiswa + " mendapat skor " + skor);`,
           starterCode: "// Tulis kodemu di sini\n",
           expectedOutput:
             "Console menampilkan angka 45000, hasil dari 15000 dikali 3.",
+          hints: ["Harga dikali jumlah menghasilkan total, simpan dulu sebelum ditampilkan.", "Tulis const harga = 15000; dan let jumlah = 3; lalu const total = harga * jumlah; dan console.log(total)."],
           checks: [
             { label: "Ada variabel const di kodemu", kind: "code", needle: "const" },
             { label: "Ada variabel let di kodemu", kind: "code", needle: "let" },
@@ -2335,6 +2357,7 @@ console.log(typeof sudahLulus);`,
           starterCode: "// Tulis kodemu di sini\n",
           expectedOutput:
             "Console menampilkan tiga baris: string, number, dan boolean.",
+          hints: ["Tipe data bisa dicek dengan typeof, hasilnya berupa teks.", "Tulis const teks = \"kata\"; const angka = 7; dan const aktif = true; lalu console.log(typeof teks); dan seterusnya."],
           checks: [
             { label: "Ada variabel const di kodemu", kind: "code", needle: "const" },
             { label: "Ada typeof di kodemu", kind: "code", needle: "typeof" },
@@ -2430,6 +2453,7 @@ console.log(a === 10 && b < 5);`,
           starterCode: "// Tulis kodemu di sini\n",
           expectedOutput:
             "Console menampilkan tiga baris: 12, 32, lalu true.",
+          hints: ["Satu baris console.log bisa menampilkan beberapa hasil sekaligus.", "Tulis const x = 8; dan const y = 4; lalu console.log(x + y); console.log(x * y); dan console.log(x > 0 && y > 0)."],
           checks: [
             { label: "Ada penjumlahan dengan operator +", kind: "code", needle: "+" },
             { label: "Ada perkalian dengan operator *", kind: "code", needle: "*" },
@@ -2528,6 +2552,7 @@ if (nilai >= 90) {
           starterCode: "// Tulis kodemu di sini\n",
           expectedOutput:
             "Console menampilkan Boleh membuat KTP kalau umur 17 atau lebih, dan Belum boleh membuat KTP kalau umur di bawah 17.",
+          hints: ["Percabangan if dan else memakai perbandingan untuk memilih satu dari dua jalur.", "Tulis const umur = 18; lalu if (umur >= 17) { console.log(\"Boleh membuat KTP\"); } else { console.log(\"Belum boleh membuat KTP\"); }."],
           checks: [
             { label: "Ada percabangan if di kodemu", kind: "code", needle: "if" },
             { label: "Ada else di kodemu", kind: "code", needle: "else" },
@@ -2621,6 +2646,7 @@ if (nilai >= 90) {
           starterCode: "// Tulis kodemu di sini\n",
           expectedOutput:
             "Console menampilkan angka 1, 2, 3, 4, 6, 7, 8, 9, dan 10, masing-masing di baris sendiri. Angka 5 tidak muncul.",
+          hints: ["Loop for menghitung dari angka awal sampai batas, continue melompati satu putaran.", "Tulis for (let i = 1; i <= 10; i++) { if (i === 5) { continue; } console.log(i); }."],
           checks: [
             { label: "Ada loop for di kodemu", kind: "code", needle: "for" },
             { label: "Ada continue di kodemu", kind: "code", needle: "continue" },
@@ -2716,6 +2742,7 @@ console.log("Luasnya " + luas);`,
           starterCode: "// Tulis kodemu di sini\n",
           expectedOutput:
             "Console menampilkan sapaan Halo, diikuti namamu, misalnya Halo, Iksan.",
+          hints: ["Fungsi menerima parameter dan mengembalikan teks dengan return.", "Tulis function sapa(nama) { return \"Halo, \" + nama; } lalu console.log(sapa(\"namamu\"))."],
           checks: [
             { label: "Ada deklarasi function di kodemu", kind: "code", needle: "function" },
             { label: "Ada return di kodemu", kind: "code", needle: "return" },
@@ -2812,6 +2839,7 @@ console.log(hurufBesar);`,
           starterCode: "// Tulis kodemu di sini\n",
           expectedOutput:
             "Console menampilkan array [2, 4], yaitu angka genap dari array awal.",
+          hints: ["Filter mengembalikan array baru berisi elemen yang lolos syarat.", "Tulis const angka = [1, 2, 3, 4, 5]; lalu const genap = angka.filter(function (n) { return n % 2 === 0; }); dan console.log(genap)."],
           checks: [
             { label: "Ada method filter di kodemu", kind: "code", needle: "filter" },
             { label: "Ada operator sisa bagi % di kodemu", kind: "code", needle: "%" },
@@ -2909,6 +2937,7 @@ console.log(siswa.nama + " kelas " + siswa.kelas + ", umur " + siswa.umur);`,
           starterCode: "// Tulis kodemu di sini\n",
           expectedOutput:
             "Console menampilkan judul dan penulis buku yang kamu buat, misalnya Laskar Pelangi oleh Andrea Hirata.",
+          hints: ["Properti object bisa diubah nilainya dengan tanda sama dengan.", "Tulis const buku = { judul: \"...\", penulis: \"...\", halaman: 100 }; lalu buku.halaman = 250; dan console.log(buku.judul); console.log(buku.penulis)."],
           checks: [
             { label: "Ada properti judul di kodemu", kind: "code", needle: "judul" },
             { label: "Ada properti penulis di kodemu", kind: "code", needle: "penulis" },
@@ -3002,6 +3031,7 @@ console.log(judul.textContent);`,
           starterCode: "// Tulis kodemu di sini\n",
           expectedOutput:
             "Console menampilkan teks Belajar DOM itu seru. Di browser, teks elemen dengan id pesan juga berubah menjadi teks yang sama.",
+          hints: ["Pilih elemen dulu dengan querySelector, baru ubah isinya.", "Tulis document.querySelector(\"#pesan\").textContent = \"Belajar DOM itu seru\"; lalu console.log(document.querySelector(\"#pesan\").textContent)."],
           checks: [
             { label: "Ada querySelector di kodemu", kind: "code", needle: "querySelector" },
             { label: "Ada textContent di kodemu", kind: "code", needle: "textContent" },
@@ -3096,6 +3126,7 @@ tombol.addEventListener("click", function () {
           starterCode: "// Tulis kodemu di sini\n",
           expectedOutput:
             "Di browser, setiap klik pada tombol menampilkan Halo, tombol diklik di console. Di preview Codexa, tidak ada output sampai tombol diklik, karena listener hanya berjalan saat event terjadi.",
+          hints: ["Event dipasang dengan addEventListener, nama event click tanpa awalan on.", "Tulis document.querySelector(\"#tombol-sapa\").addEventListener(\"click\", function () { console.log(\"Halo, tombol diklik!\"); });."],
           checks: [
             { label: "Ada querySelector di kodemu", kind: "code", needle: "querySelector" },
             { label: "Ada addEventListener di kodemu", kind: "code", needle: "addEventListener" },
@@ -3192,6 +3223,7 @@ ambilData();`,
           starterCode: "// Tulis kodemu di sini\n",
           expectedOutput:
             "Console menampilkan teks delectus aut autem, yaitu judul tugas pertama dari API contoh.",
+          hints: ["Fungsi async memakai await untuk menunggu fetch dan json sebelum lanjut.", "Tulis async function ambilJudul() { const respon = await fetch(\"https://jsonplaceholder.typicode.com/todos/1\"); const data = await respon.json(); console.log(data.title); } lalu ambilJudul()."],
           checks: [
             { label: "Ada fungsi async di kodemu", kind: "code", needle: "async" },
             { label: "Ada await di kodemu", kind: "code", needle: "await" },

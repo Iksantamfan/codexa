@@ -4,6 +4,8 @@
  * Supabase `user_files` kalau pengguna sudah masuk.
  */
 
+import { friendlyErrorRuntimeScript } from "./friendly-errors";
+
 export type WorkspaceLanguage = "html" | "css" | "javascript";
 
 export type WorkspaceFile = {
@@ -187,9 +189,11 @@ export function buildPreviewDoc(
     const safe = activeFile.content.replace(/<\/script/gi, "<\\/script");
     return {
       srcDoc: `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:ui-monospace,monospace;padding:16px;color:#221d33;background:#fff}pre{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}</style></head><body><pre id="out">Jalankan file ini dari terminal (perintah run) untuk melihat output di sini.</pre>${CONSOLE_BRIDGE}<script>
+${friendlyErrorRuntimeScript()}
+</script><script>
 try {
 ${safe}
-} catch (e) { document.getElementById("out").textContent = "Error: " + e.message; }
+} catch (e) { var f = window.__codexaFriendlyError ? window.__codexaFriendlyError(e.message) : null; document.getElementById("out").textContent = f || ("Error: " + e.message); }
 </script></body></html>`,
       note: "Preview menjalankan file JavaScript aktif. Output console tampil di bawah.",
     };

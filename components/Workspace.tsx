@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CodeMirrorEditor from "./CodeMirrorEditor";
+import FriendlyErrorText from "./FriendlyErrorText";
 import { Skeleton, WorkspaceSkeleton } from "./Skeleton";
 import WorkspaceTerminal from "./WorkspaceTerminal";
 import {
@@ -658,8 +659,11 @@ export default function Workspace() {
                     : "text-white/85"
               }
             >
-              {line.kind === "error" ? "Error: " : ""}
-              {line.text}
+              {line.kind === "error" ? (
+                <FriendlyErrorText raw={line.text} />
+              ) : (
+                line.text
+              )}
             </p>
           ))
         )}

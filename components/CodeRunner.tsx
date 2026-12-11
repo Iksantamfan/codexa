@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { LessonExercise } from "@/lib/curriculum";
+import { friendlyErrorRuntimeScript } from "@/lib/friendly-errors";
+import HintSteps from "./HintSteps";
 import SymbolToolbar from "./SymbolToolbar";
 
 /**
@@ -25,12 +27,14 @@ function buildSrcDoc(code: string, language: string): string {
   if (language === "javascript") {
     const safe = code.replace(/<\/script/gi, "<\\/script");
     return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:ui-monospace,monospace;padding:16px;color:#221d33;background:#fff}pre{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}</style></head><body><pre id="out"></pre><script>
+${friendlyErrorRuntimeScript()}
 const out = document.getElementById('out');
+function showErr(raw){ var f = window.__codexaFriendlyError ? window.__codexaFriendlyError(raw) : null; out.textContent += (f || ('Error: ' + raw)) + '\\n'; }
 ['log','error','warn'].forEach(function(m){ const orig = console[m]; console[m] = function(){ const args = Array.prototype.slice.call(arguments).map(function(a){ try { return typeof a === 'object' ? JSON.stringify(a) : String(a); } catch(e){ return String(a); } }); out.textContent += args.join(' ') + '\\n'; if (orig) orig.apply(console, arguments); }; });
-window.onerror = function(msg){ out.textContent += 'Error: ' + msg + '\\n'; };
+window.onerror = function(msg){ showErr(msg); };
 try {
 ${safe}
-} catch (e) { out.textContent += 'Error: ' + e.message + '\\n'; }
+} catch (e) { showErr(e.message); }
 </script></body></html>`;
   }
   if (/<!doctype|<html/i.test(code)) return code;
@@ -272,6 +276,8 @@ export default function CodeRunner({
           placeholder="Tulis kodemu di sini"
         />
       </div>
+
+      <HintSteps hints={exercise.hints} />
 
       <div>
         <p className="text-xs font-semibold text-muted">Preview</p>

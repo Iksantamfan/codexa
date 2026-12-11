@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import "@xterm/xterm/css/xterm.css";
+import { formatFriendlyError } from "@/lib/friendly-errors";
 import type { WorkspaceFile } from "@/lib/workspace";
 
 /**
@@ -106,7 +107,11 @@ export default function WorkspaceTerminal({
           showPrompt();
           return;
         }
-        writeLine(data.text ?? "");
+        writeLine(
+          data.type === "error"
+            ? formatFriendlyError(data.text ?? "")
+            : (data.text ?? ""),
+        );
       };
       worker.onerror = () => {
         window.clearTimeout(timer);

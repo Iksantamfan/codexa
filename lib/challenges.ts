@@ -32,7 +32,7 @@ export type Challenge = {
   starterCode: string;
   tests: ChallengeTest[];
   explanation: string;
-  hint: string;
+  hints: string[];
   xp: number;
 };
 
@@ -68,7 +68,7 @@ export const CHALLENGES: Challenge[] = [
     ],
     explanation:
       "h1 adalah judul utama halaman dan hanya dipakai sekali. Paragraf memakai elemen p. Teks yang tampil dibaca dari hasil render, bukan dari kodenya saja.",
-    hint: "Isi h1 dengan Halo, Codexa dan isi p dengan satu kalimat tentang belajar coding.",
+    hints: ["Judul utama dan paragraf memakai tag yang berbeda. Ingat pelajaran pertama tentang heading dan paragraf.", "Judulnya pakai h1, isinya Halo, Codexa. Paragrafnya pakai p, isinya satu kalimat tentang belajar coding.", "Tulis h1 berisi Halo, Codexa dan p berisi satu kalimat tentang belajar coding, teksnya harus sama persis seperti di instruksi."],
     xp: 15,
   },
   {
@@ -88,7 +88,7 @@ export const CHALLENGES: Challenge[] = [
     ],
     explanation:
       "Atribut href menentukan tujuan tautan, sedangkan alt menjelaskan gambar untuk pembaca layar dan saat gambar gagal dimuat. Keduanya wajib diisi dengan nilai yang benar.",
-    hint: "href diisi alamat Codexa, teks tautan di antara <a> dan </a>, alt gambar diisi Kucing.",
+    hints: ["Tautan dan gambar sama-sama butuh atribut: tautan butuh tujuan, gambar butuh sumber dan teks alternatif.", "Tautan pakai tag a dengan href, teksnya di antara <a> dan </a>. Gambar pakai tag img dengan src dan alt.", "href diisi alamat Codexa, teks tautan Kunjungi Codexa, src gambar kucing.jpg, alt gambar Kucing."],
     xp: 15,
   },
   {
@@ -108,7 +108,7 @@ export const CHALLENGES: Challenge[] = [
     ],
     explanation:
       "Warna ungu #6d28d9 adalah warna aksen Codexa. Properti color mengatur warna teks, font-size mengatur besar huruf. Nilai heksadesimal harus ditulis lengkap.",
-    hint: "Di dalam h1 tulis color: #6d28d9; lalu font-size: 32px;.",
+    hints: ["Warna dan ukuran huruf diatur di dalam selector yang menargetkan judul.", "Selector-nya h1, propertinya color untuk warna dan font-size untuk ukuran.", "Di dalam h1 tulis color: #6d28d9; lalu font-size: 32px;."],
     xp: 15,
   },
   {
@@ -128,7 +128,7 @@ export const CHALLENGES: Challenge[] = [
     ],
     explanation:
       "Fungsi harus mengembalikan nilai dengan return, bukan hanya mencetaknya. Test memanggil fungsi dengan angka berbeda, jadi jawaban harus benar untuk semua masukan.",
-    hint: "Di dalam fungsi tulis return a + b;.",
+    hints: ["Fungsi harus mengembalikan nilai, bukan hanya mencetaknya. Ingat kata kunci untuk mengembalikan nilai.", "Di dalam fungsi jumlah, kembalikan hasil a ditambah b.", "Tulis return a + b; di dalam fungsi jumlah."],
     xp: 15,
   },
   {
@@ -148,7 +148,7 @@ export const CHALLENGES: Challenge[] = [
     ],
     explanation:
       "ul adalah list tidak berurutan, tiap item dibungkus li. Class dipakai supaya list ini bisa ditata berbeda dari list lain lewat CSS.",
-    hint: "Tulis <ul class=\"belanja\"> lalu tiga <li>, masing-masing berisi satu barang.",
+    hints: ["Daftar tidak berurutan memakai satu tag pembungkus, tiap barang memakai tag item yang sama.", "Pembungkusnya ul dengan class belanja, tiap barang dibungkus li.", "Tulis <ul class=\"belanja\"> lalu tiga <li> berisi Beras, Telur, dan Minyak."],
     xp: 25,
   },
   {
@@ -168,7 +168,7 @@ export const CHALLENGES: Challenge[] = [
     ],
     explanation:
       ":hover adalah pseudo-class yang aktif saat kursor berada di atas elemen. Warna hover yang lebih gelap memberi umpan balik visual bahwa tombol bisa diklik.",
-    hint: "Tulis .tombol { background: #6d28d9; color: #fff; } lalu .tombol:hover { background: #5b21b6; }.",
+    hints: ["Satu class untuk tampilan biasa, satu lagi untuk saat kursor berada di atas tombol.", "Class .tombol mengatur background dan warna teks, .tombol:hover mengatur background saat hover.", "Tulis .tombol { background: #6d28d9; color: #fff; } lalu .tombol:hover { background: #5b21b6; }."],
     xp: 25,
   },
   {
@@ -188,7 +188,7 @@ export const CHALLENGES: Challenge[] = [
     ],
     explanation:
       "Perhatikan kasus angka negatif: nilai awal pembanding tidak boleh 0, karena 0 lebih besar dari semua angka negatif. Mulailah dari elemen pertama array.",
-    hint: "Math.max(...arr) bisa dipakai, atau bandingkan tiap elemen dengan nilai terbesar sejauh ini.",
+    hints: ["Ada cara cepat bawaan JavaScript untuk mencari nilai terbesar dari sekumpulan angka.", "Math.max bisa menerima banyak angka sekaligus, dan ...arr mengubah array menjadi daftar angka.", "Kembalikan Math.max(...arr), atau bandingkan tiap elemen dengan nilai terbesar sejauh ini mulai dari elemen pertama."],
     xp: 25,
   },
   {
@@ -208,7 +208,7 @@ export const CHALLENGES: Challenge[] = [
     ],
     explanation:
       "Array.filter mengembalikan array baru berisi elemen yang lolos kondisi. Angka genap adalah angka yang habis dibagi 2 (sisa bagi 0). Array kosong harus tetap mengembalikan array kosong.",
-    hint: "Pakai arr.filter(function (n) { return n % 2 === 0; }).",
+    hints: ["Ada method array yang mengembalikan array baru berisi elemen yang lolos satu syarat.", "Method-nya filter, syaratnya angka genap yaitu angka yang habis dibagi 2.", "Kembalikan arr.filter(function (n) { return n % 2 === 0; })."],
     xp: 25,
   },
   {
@@ -228,7 +228,7 @@ export const CHALLENGES: Challenge[] = [
     ],
     explanation:
       "trim() membuang spasi di awal dan akhir, jadi string berisi spasi saja panjangnya jadi 0. Validasi seperti ini dipakai sebelum data form dikirim.",
-    hint: "Kembalikan nama.trim().length >= 3.",
+    hints: ["Nama yang valid harus dibersihkan dulu dari spasi di ujung, baru diukur panjangnya.", "Pakai trim() untuk membuang spasi, lalu cek length-nya minimal 3.", "Kembalikan nama.trim().length >= 3."],
     xp: 40,
   },
   {
@@ -248,7 +248,7 @@ export const CHALLENGES: Challenge[] = [
     ],
     explanation:
       "sort() bawaan mengubah array asli dan mengurutkan sebagai string kalau tanpa pembanding. Salin dulu dengan [...arr], lalu sort dengan pembanding (a, b) => a - b.",
-    hint: "Kembalikan [...arr].sort(function (a, b) { return a - b; }).",
+    hints: ["Sort bawaan mengurutkan sebagai teks dan mengubah array asli, jadi perlu dua langkah pengaman.", "Salin dulu arraynya, lalu sort dengan fungsi pembanding yang mengurangkan dua angka.", "Kembalikan [...arr].sort(function (a, b) { return a - b; })."],
     xp: 40,
   },
   {
@@ -268,7 +268,7 @@ export const CHALLENGES: Challenge[] = [
     ],
     explanation:
       "teks.trim().split(/\\s+/) memecah kalimat berdasarkan spasi, tapi string kosong setelah trim tetap menghasilkan satu elemen kosong. Tangani kasus kosong dulu sebelum membagi.",
-    hint: "Kalau teks setelah trim kosong, kembalikan 0. Kalau tidak, bagi dengan split(/\\s+/) lalu hitung panjangnya.",
+    hints: ["Jumlah kata dihitung dari potongan teks setelah spasi berlebih dibersihkan.", "Bersihkan dengan trim(), lalu pecah dengan split(/\\s+/) dan hitung panjang hasilnya.", "Kalau teks setelah trim kosong, kembalikan 0. Kalau tidak, kembalikan teks.trim().split(/\\s+/).length."],
     xp: 40,
   },
   {
@@ -288,7 +288,7 @@ export const CHALLENGES: Challenge[] = [
     ],
     explanation:
       "async function selalu mengembalikan Promise. Nilai yang di-return menjadi nilai resolve Promise tersebut, sehingga bisa diambil dengan await. Pola ini dipakai saat mengambil data dari API.",
-    hint: "Di dalam fungsi tulis return { nama: \"Codexa\", level: 1 };.",
+    hints: ["Fungsi harus mengembalikan Promise yang isinya objek dengan dua properti.", "Cara termudah: async function, nilai yang di-return otomatis jadi isi Promise.", "Tulis async function ambilData() { return { nama: \"Codexa\", level: 1 }; }."],
     xp: 40,
   },
 ];
