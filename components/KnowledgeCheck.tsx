@@ -115,7 +115,7 @@ export default function KnowledgeCheck({
                 return (
                   <label
                     key={option}
-                    className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed transition-colors ${
+                    className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed transition-colors ${
                       isChecked && isAnswer
                         ? "border-accent bg-accent-soft font-medium text-accent-ink"
                         : isChecked && isChosen && !isCorrect
@@ -166,7 +166,7 @@ export default function KnowledgeCheck({
                 <button
                   type="button"
                   onClick={() => retryQuestion(qi)}
-                  className="mt-3 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-line-strong"
+                  className="mt-3 min-h-11 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-line-strong"
                 >
                   Coba lagi soal ini
                 </button>
@@ -176,7 +176,7 @@ export default function KnowledgeCheck({
                 type="button"
                 onClick={() => checkQuestion(qi)}
                 disabled={selected[qi] === null}
-                className="mt-4 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
+                className="mt-4 min-h-11 rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cek jawaban
               </button>

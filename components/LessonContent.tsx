@@ -222,7 +222,7 @@ export default function LessonContent({
             <button
               type="button"
               onClick={() => toggleLesson(path.id, lesson.id)}
-              className={`mt-4 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
+              className={`mt-4 min-h-11 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
                 done
                   ? "border border-line bg-surface text-ink hover:border-line-strong"
                   : "bg-accent text-white hover:bg-accent-strong"
@@ -244,7 +244,7 @@ export default function LessonContent({
           <button
             type="button"
             onClick={() => toggleLesson(path.id, lesson.id)}
-            className={`mt-4 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
+            className={`mt-4 min-h-11 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
               done
                 ? "border border-line bg-surface text-ink hover:border-line-strong"
                 : "bg-accent text-white hover:bg-accent-strong"

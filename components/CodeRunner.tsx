@@ -149,14 +149,14 @@ export default function CodeRunner({
           <button
             type="button"
             onClick={reset}
-            className="rounded-md px-2 py-1 text-xs font-medium text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+            className="min-h-11 rounded-md px-2 py-1 text-xs font-medium text-white/70 transition-colors hover:bg-white/10 hover:text-white"
           >
             Reset kode
           </button>
           <button
             type="button"
             onClick={run}
-            className="rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-accent-strong"
+            className="min-h-11 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-accent-strong"
           >
             Jalankan
           </button>
