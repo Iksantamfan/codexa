@@ -5,6 +5,7 @@ import {
   GUEST_LESSON_HEADER,
   isGuestLessonPath,
 } from "@/lib/guest";
+import { isSharePath } from "@/lib/share";
 
 const SUPABASE_CONFIGURED = Boolean(
   process.env.NEXT_PUBLIC_SUPABASE_URL &&
@@ -51,7 +52,8 @@ export async function proxy(request: NextRequest) {
   const isPublic =
     PUBLIC_PATHS.some(
       (p) => pathname === p || pathname.startsWith(`${p}/`),
-    ) || isGuestLesson;
+    ) || isGuestLesson
+    || isSharePath(pathname);
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Badge, Card, SectionTitle } from "./ui";
+import ShareProject from "./ShareProject";
 import type { Project } from "@/lib/curriculum";
 import type { ProjectDetail } from "@/lib/project-details";
 import {
@@ -146,6 +147,8 @@ export default function ProjectDetailView({
           </p>
         )}
       </div>
+
+      <ShareProject projectId={project.id} projectTitle={project.title} />
 
       <section>
         <SectionTitle title="Yang harus dibuat" />
