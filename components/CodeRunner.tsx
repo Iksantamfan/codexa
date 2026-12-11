@@ -23,6 +23,10 @@ import { findTagPairAt } from "@/lib/tag-pair";
 import type { TagPair } from "@/lib/tag-pair";
 import TagPairBar from "./TagPairBar";
 import DevToolsPanel from "./DevToolsPanel";
+import PreviewSizeSelector from "./PreviewSizeSelector";
+import ResponsivePreviewFrame from "./ResponsivePreviewFrame";
+import { loadPreviewSize, savePreviewSize } from "@/lib/responsive-preview";
+import type { PreviewSizeId } from "@/lib/responsive-preview";
 import HintSteps from "./HintSteps";
 import SlowMotionPanel from "./SlowMotionPanel";
 import SnippetVault from "./SnippetVault";
@@ -180,6 +184,13 @@ export default function CodeRunner({
   const [compareOn, setCompareOn] = useState(false);
   const [opacity, setOpacity] = useState(COMPARE_DEFAULT_OPACITY);
   const [offset, setOffset] = useState<CompareOffset>({ x: 0, y: 0 });
+  // Pratinjau multi-layar: ukuran perangkat yang dipilih, dimuat dari
+  // localStorage setelah mount supaya hydrate pertama tetap sama.
+  const [previewSize, setPreviewSize] = useState<PreviewSizeId>("desktop");
+  const changePreviewSize = (id: PreviewSizeId) => {
+    setPreviewSize(id);
+    savePreviewSize(id);
+  };
   const doneRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const pendingSelectionRef = useRef<number | null>(null);
@@ -210,6 +221,7 @@ export default function CodeRunner({
       const history = loadSnapshots(timeKey);
       snapshotsRef.current = history;
       setSnapshots(history);
+      setPreviewSize(loadPreviewSize());
     } catch {
       // Penyimpanan tidak tersedia, pakai starter code.
     }
@@ -857,6 +869,10 @@ export default function CodeRunner({
       <div id="codexa-preview">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-xs font-semibold text-muted">Preview</p>
+          <PreviewSizeSelector
+            value={previewSize}
+            onChange={changePreviewSize}
+          />
           <span className="flex-1" />
           {targetAvailable && srcDoc !== null ? (
             <button
@@ -874,13 +890,13 @@ export default function CodeRunner({
             Tekan Jalankan untuk melihat hasil kodemu di sini.
           </p>
         ) : (
-          <div className="relative mt-2">
+          <ResponsivePreviewFrame size={previewSize} className="relative mt-2 h-56">
             <iframe
               title="Preview hasil kode"
               sandbox="allow-scripts"
               srcDoc={srcDoc}
               onLoad={() => setLoaded(true)}
-              className="h-56 w-full rounded-card border border-line bg-white"
+              className="h-full w-full rounded-card border border-line bg-white"
             />
             {compareOn && targetSrcDoc ? (
               <>
@@ -902,7 +918,7 @@ export default function CodeRunner({
                 </span>
               </>
             ) : null}
-          </div>
+          </ResponsivePreviewFrame>
         )}
         {compareOn && targetSrcDoc ? (
           <CompareControls
