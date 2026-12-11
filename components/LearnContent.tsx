@@ -1,13 +1,34 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useProgress } from "@/components/ProgressProvider";
 import { Badge, Card, EmptyState, ProgressBar, SectionTitle } from "@/components/ui";
 import { pathCompletedCount, pathPercent } from "@/lib/progress";
 import { PATHS } from "@/lib/curriculum";
+import {
+  loadPlacement,
+  removeSkip,
+  type PlacementResult,
+} from "@/lib/placement";
 
 export default function LearnContent({ q = "" }: { q?: string }) {
   const { progress } = useProgress();
+  const [mounted, setMounted] = useState(false);
+  const [placement, setPlacement] = useState<PlacementResult | null>(null);
+
+  // Muat hasil tes penempatan setelah mount, supaya HTML server dan
+  // hasil hydrate pertama tetap sama.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    setMounted(true);
+    setPlacement(loadPlacement());
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  const revokeSkip = (key: string) => {
+    setPlacement((prev) => (prev ? removeSkip(prev, key) : prev));
+  };
   const query = q.trim().toLowerCase();
   const matches = (text: string) => !query || text.toLowerCase().includes(query);
 
@@ -48,6 +69,30 @@ export default function LearnContent({ q = "" }: { q?: string }) {
           )}
         </p>
       </header>
+
+      {mounted && !placement ? (
+        <Link href="/tes-penempatan" className="block">
+          <Card className="overflow-hidden transition-colors hover:bg-surface-soft">
+            <div className="flex items-center gap-4 px-5 py-4 sm:px-6">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft font-mono text-sm font-bold text-accent-ink">
+                {"?"}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold text-ink">
+                  Tes Penempatan
+                </span>
+                <span className="block truncate text-xs text-muted">
+                  12 soal, sekitar 5 menit. Cari tahu dari mana kamu
+                  sebaiknya mulai belajar.
+                </span>
+              </span>
+              <span className="shrink-0 text-sm font-semibold text-accent-ink">
+                Mulai tes
+              </span>
+            </div>
+          </Card>
+        </Link>
+      ) : null}
 
       <Link href="/kamus" className="block">
         <Card className="overflow-hidden transition-colors hover:bg-surface-soft">
@@ -123,12 +168,15 @@ export default function LearnContent({ q = "" }: { q?: string }) {
                 {lessons.map((lesson) => {
                   const lessonIndex =
                     path.lessons.findIndex((l) => l.id === lesson.id) + 1;
-                  const done = progress.completed.includes(`${path.id}/${lesson.id}`);
+                  const key = `${path.id}/${lesson.id}`;
+                  const done = progress.completed.includes(key);
+                  const skipped =
+                    !done && (placement?.skipped.includes(key) ?? false);
                   return (
-                    <li key={lesson.id}>
+                    <li key={lesson.id} className="flex items-center gap-2">
                       <Link
                         href={`/learn/${path.id}/${lesson.id}`}
-                        className="flex items-center gap-4 px-5 py-3.5 transition-colors hover:bg-surface-soft sm:px-6"
+                        className="flex min-w-0 flex-1 items-center gap-4 px-5 py-3.5 transition-colors hover:bg-surface-soft sm:px-6"
                       >
                         <span
                           className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-xs font-bold ${
@@ -151,6 +199,19 @@ export default function LearnContent({ q = "" }: { q?: string }) {
                           {lesson.minutes} mnt
                         </span>
                       </Link>
+                      {skipped ? (
+                        <span className="flex shrink-0 items-center gap-1.5 pr-5 sm:pr-6">
+                          <Badge>Bisa dilewati</Badge>
+                          <button
+                            type="button"
+                            onClick={() => revokeSkip(key)}
+                            aria-label={`Batalkan penandaan lewati ${lesson.title}`}
+                            className="min-h-11 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-line-strong"
+                          >
+                            Batalkan
+                          </button>
+                        </span>
+                      ) : null}
                     </li>
                   );
                 })}

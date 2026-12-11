@@ -16,6 +16,7 @@ import {
 } from "@/lib/progress";
 import { evaluateDailyGoal, MAX_DAILY_GOAL, MIN_DAILY_GOAL } from "@/lib/daily-goal";
 import MiniJamCard from "@/components/MiniJamCard";
+import PlacementCard from "@/components/PlacementCard";
 import ReviewCard from "@/components/ReviewCard";
 import { PATHS, PROJECTS, getLesson, totalLessons, type Path } from "@/lib/curriculum";
 
@@ -683,6 +684,8 @@ export default function DashboardContent({ userName }: { userName: string }) {
           <MiniJamCard variant="compact" />
 
           <ReviewCard />
+
+          <PlacementCard />
 
           <section>
             <SectionTitle title="Akses cepat" />
