@@ -34,6 +34,7 @@ const NAV_GROUPS = [
     label: "Latihan",
     items: [
       { href: "/challenges", label: "Challenges", icon: "target" },
+      { href: "/detektif-bug", label: "Detektif Bug", icon: "search" },
       { href: "/projects", label: "Projects", icon: "folder" },
       { href: "/progress", label: "Progress", icon: "chart" },
     ],
@@ -88,6 +89,13 @@ function Icon({ name, className }: { name: string; className?: string }) {
           <circle cx="12" cy="12" r="9" />
           <circle cx="12" cy="12" r="5" />
           <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
+        </svg>
+      );
+    case "search":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path strokeLinecap="round" d="m16.5 16.5 4.5 4.5" />
         </svg>
       );
     case "folder":

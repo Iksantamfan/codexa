@@ -95,6 +95,26 @@ export default function ChallengesContent() {
         </p>
       </header>
 
+      <Link href="/detektif-bug" className="block min-h-11 rounded-card">
+        <Card className="flex items-center gap-3 p-5 transition-colors hover:border-line-strong">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-base font-bold text-accent-ink" aria-hidden="true">
+            ?
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-ink">
+              Detektif Bug
+            </span>
+            <span className="block text-xs leading-relaxed text-muted">
+              Kode sengaja dirusak, cari bug-nya sampai preview cocok dengan
+              target. 10 kasus, HTML, CSS, dan JavaScript.
+            </span>
+          </span>
+          <span className="shrink-0 text-sm font-semibold text-accent-ink">
+            Mainkan
+          </span>
+        </Card>
+      </Link>
+
       <MiniJamCard variant="full" passedIds={passed} />
 
       {history.length > 0 ? (
