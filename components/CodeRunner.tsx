@@ -32,6 +32,7 @@ import HintSteps from "./HintSteps";
 import SlowMotionPanel from "./SlowMotionPanel";
 import SnippetVault from "./SnippetVault";
 import AssetLibrary from "./AssetLibrary";
+import PhotoColorPicker from "./PhotoColorPicker";
 import type { SnippetCategory } from "@/lib/snippets";
 import {
   extractVarNames,
@@ -864,6 +865,10 @@ export default function CodeRunner({
           language={exercise.language}
           onInsert={(text) => insertSymbol(text)}
         />
+      ) : null}
+
+      {exercise.language === "html" || exercise.language === "css" ? (
+        <PhotoColorPicker onInsert={(text) => insertSymbol(text)} />
       ) : null}
 
       <HintSteps hints={exercise.hints} />

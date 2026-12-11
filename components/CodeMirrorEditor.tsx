@@ -10,6 +10,7 @@ import { findTagPairAt } from "@/lib/tag-pair";
 import type { TagPair } from "@/lib/tag-pair";
 import TagPairBar from "./TagPairBar";
 import AssetLibrary from "./AssetLibrary";
+import PhotoColorPicker from "./PhotoColorPicker";
 import SnippetVault from "./SnippetVault";
 import type { SnippetCategory } from "@/lib/snippets";
 import SymbolToolbar from "./SymbolToolbar";
@@ -478,6 +479,12 @@ export default function CodeMirrorEditor({
         <AssetLibrary
           variant="dark"
           language={language}
+          onInsert={(text) => insertAtCursor(text)}
+        />
+      ) : null}
+      {language !== "javascript" ? (
+        <PhotoColorPicker
+          variant="dark"
           onInsert={(text) => insertAtCursor(text)}
         />
       ) : null}
