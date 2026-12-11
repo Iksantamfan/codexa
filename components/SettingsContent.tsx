@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, type FormEvent } from "react";
 import { Card, SectionTitle } from "@/components/ui";
@@ -337,6 +338,23 @@ export default function SettingsContent({
       <section>
         <SectionTitle title="Mode Satu Tangan" />
         <OneHandSettings />
+      </section>
+
+      <section>
+        <SectionTitle title="Portofolio" />
+        <Card className="p-5 sm:p-6">
+          <p className="text-sm leading-relaxed text-muted">
+            Rangkum perjalanan belajarmu jadi satu halaman publik yang bisa
+            dibagikan: proyek yang sudah selesai, tantangan yang lolos,
+            pelajaran, XP, dan streak.
+          </p>
+          <Link
+            href="/portofolio"
+            className="mt-4 inline-flex min-h-11 items-center rounded-lg bg-accent px-4 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
+          >
+            Atur portofolio
+          </Link>
+        </Card>
       </section>
 
       <section>

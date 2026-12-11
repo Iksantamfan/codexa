@@ -37,6 +37,7 @@ const NAV_GROUPS = [
       { href: "/challenges", label: "Challenges", icon: "target" },
       { href: "/detektif-bug", label: "Detektif Bug", icon: "search" },
       { href: "/projects", label: "Projects", icon: "folder" },
+      { href: "/portofolio", label: "Portofolio", icon: "id" },
       { href: "/progress", label: "Progress", icon: "chart" },
     ],
   },
@@ -116,6 +117,14 @@ function Icon({ name, className }: { name: string; className?: string }) {
       return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+        </svg>
+      );
+    case "id":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
+          <rect x="3" y="4" width="18" height="16" rx="2.5" />
+          <circle cx="8.5" cy="11" r="2" />
+          <path strokeLinecap="round" d="M5.8 16.5c.5-1.6 1.5-2.4 2.7-2.4s2.2.8 2.7 2.4M14 9.5h4.5M14 13h4.5" />
         </svg>
       );
     case "gear":

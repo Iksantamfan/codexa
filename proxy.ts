@@ -6,6 +6,7 @@ import {
   isGuestLessonPath,
 } from "@/lib/guest";
 import { isKamusPath, KAMUS_HEADER } from "@/lib/dictionary";
+import { isPortfolioPath } from "@/lib/portfolio";
 import { isSharePath } from "@/lib/share";
 
 const SUPABASE_CONFIGURED = Boolean(
@@ -63,7 +64,8 @@ export async function proxy(request: NextRequest) {
       (p) => pathname === p || pathname.startsWith(`${p}/`),
     ) || isGuestLesson
     || isKamus
-    || isSharePath(pathname);
+    || isSharePath(pathname)
+    || isPortfolioPath(pathname);
 
   if (!user && !isPublic) {
     const url = request.nextUrl.clone();
