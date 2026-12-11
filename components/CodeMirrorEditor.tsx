@@ -11,6 +11,7 @@ import type { TagPair } from "@/lib/tag-pair";
 import TagPairBar from "./TagPairBar";
 import AssetLibrary from "./AssetLibrary";
 import PhotoColorPicker from "./PhotoColorPicker";
+import VoiceDictation from "./VoiceDictation";
 import SnippetVault from "./SnippetVault";
 import type { SnippetCategory } from "@/lib/snippets";
 import SymbolToolbar from "./SymbolToolbar";
@@ -488,6 +489,12 @@ export default function CodeMirrorEditor({
           onInsert={(text) => insertAtCursor(text)}
         />
       ) : null}
+      <VoiceDictation
+        variant="dark"
+        language={language}
+        onInsert={(text, cursorOffset) => insertAtCursor(text, cursorOffset)}
+        onUndo={handleUndo}
+      />
       <div ref={hostRef} className="min-h-0 flex-1 overflow-hidden" />
     </div>
   );

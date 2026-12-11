@@ -33,6 +33,7 @@ import SlowMotionPanel from "./SlowMotionPanel";
 import SnippetVault from "./SnippetVault";
 import AssetLibrary from "./AssetLibrary";
 import PhotoColorPicker from "./PhotoColorPicker";
+import VoiceDictation from "./VoiceDictation";
 import type { SnippetCategory } from "@/lib/snippets";
 import {
   extractVarNames,
@@ -911,6 +912,12 @@ export default function CodeRunner({
           postToPreview={postToPreview}
         />
       ) : null}
+
+      <VoiceDictation
+        language={exercise.language as "html" | "css" | "javascript"}
+        onInsert={(text, cursorOffset) => insertSymbol(text, cursorOffset)}
+        onUndo={handleUndo}
+      />
 
       <HintSteps hints={exercise.hints} />
 
