@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useProgress } from "@/components/ProgressProvider";
 import { Badge, Card } from "@/components/ui";
 import CodeBlock from "@/components/CodeBlock";
+import CodeNarrator from "@/components/CodeNarrator";
 import CodeRunner from "@/components/CodeRunner";
 import KnowledgeCheck from "@/components/KnowledgeCheck";
 import TapExercise from "@/components/TapExercise";
@@ -52,6 +53,7 @@ export default function LessonContent({
   );
   const [exerciseDone, setExerciseDone] = useState(false);
   const [tapDone, setTapDone] = useState(false);
+  const [narratedLine, setNarratedLine] = useState<number | null>(null);
   const [quizScore, setQuizScore] = useState<{
     score: number;
     total: number;
@@ -62,6 +64,7 @@ export default function LessonContent({
   // tetap sama.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
+    setNarratedLine(null);
     try {
       if (window.localStorage.getItem(`codexa-exercise-done-${lessonKey}`) === "1") {
         setExerciseDone(true);
@@ -180,8 +183,14 @@ export default function LessonContent({
                       language={lesson.example.language}
                       code={lesson.example.code}
                       filename={EXAMPLE_FILENAME[lesson.example.language]}
+                      activeLine={narratedLine}
                     />
                   </div>
+                  <CodeNarrator
+                    example={lesson.example}
+                    intro={lesson.example.note ?? lesson.description}
+                    onActiveLineChange={setNarratedLine}
+                  />
                   {lesson.example.note ? (
                     <p className="mt-2.5 text-sm leading-relaxed text-muted">
                       {lesson.example.note}

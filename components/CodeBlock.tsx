@@ -113,12 +113,18 @@ export default function CodeBlock({
   language,
   code,
   filename,
+  activeLine = null,
 }: {
   language: "html" | "css" | "javascript";
   code: string;
   filename?: string;
+  /** Nomor baris 1-based yang disorot (dipakai narator), null kalau tidak ada. */
+  activeLine?: number | null;
 }) {
-  const nodes = useMemo(() => highlight(code, language), [code, language]);
+  const lines = useMemo(
+    () => code.split("\n").map((line) => highlight(line, language)),
+    [code, language],
+  );
   return (
     <div className="sheen-dark overflow-hidden rounded-2xl bg-[#211d33]">
       <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
@@ -132,7 +138,18 @@ export default function CodeBlock({
         </span>
       </div>
       <pre className="overflow-x-auto px-4 py-3.5 font-mono text-[13px] leading-relaxed">
-        <code className="block whitespace-pre">{nodes}</code>
+        <code className="block whitespace-pre">
+          {lines.map((nodes, index) => (
+            <span
+              key={index}
+              className={`-mx-2 block rounded px-2 ${
+                activeLine === index + 1 ? "bg-accent/40" : ""
+              }`}
+            >
+              {nodes.length > 0 ? nodes : " "}
+            </span>
+          ))}
+        </code>
       </pre>
     </div>
   );
