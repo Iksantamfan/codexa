@@ -5,6 +5,8 @@ import type { WorkspaceLanguage } from "@/lib/workspace";
 import { detectCssValueAt } from "@/lib/css-values";
 import type { CssValueToken } from "@/lib/css-values";
 import CssValueSlider from "./CssValueSlider";
+import SnippetVault from "./SnippetVault";
+import type { SnippetCategory } from "@/lib/snippets";
 import SymbolToolbar from "./SymbolToolbar";
 
 /**
@@ -306,6 +308,17 @@ export default function CodeMirrorEditor({
     setCssValue(null);
   };
 
+  // Brankas Snippet: simpan teks yang dipilih kalau ada, kalau tidak
+  // seluruh isi file aktif. Kategori mengikuti bahasa file.
+  const getSnippetCode = (): { code: string; language: SnippetCategory } => {
+    const view = viewRef.current;
+    const lang = languageRef.current as SnippetCategory;
+    if (!view) return { code: contentRef.current, language: lang };
+    const { from, to } = view.state.selection.main;
+    const doc = view.state.doc.toString();
+    return { code: from !== to ? doc.slice(from, to) : doc, language: lang };
+  };
+
   return (
     <div className="flex h-full flex-col overflow-hidden bg-[#211d33]">
       <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2">
@@ -328,6 +341,12 @@ export default function CodeMirrorEditor({
           onClose={closeCssValue}
         />
       ) : null}
+      <SnippetVault
+        variant="dark"
+        language={language as SnippetCategory}
+        getCodeToSave={getSnippetCode}
+        onInsert={(text) => insertAtCursor(text)}
+      />
       <div ref={hostRef} className="min-h-0 flex-1 overflow-hidden" />
     </div>
   );

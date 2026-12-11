@@ -20,6 +20,8 @@ import CssValueSlider from "./CssValueSlider";
 import DevToolsPanel from "./DevToolsPanel";
 import HintSteps from "./HintSteps";
 import SlowMotionPanel from "./SlowMotionPanel";
+import SnippetVault from "./SnippetVault";
+import type { SnippetCategory } from "@/lib/snippets";
 import {
   extractVarNames,
   lineRange,
@@ -713,6 +715,23 @@ export default function CodeRunner({
         onRestore={restoreToSnapshot}
         onSaveCurrent={saveCurrentVersion}
         scopeLabel="latihan berhasil dijalankan (semua cek lolos)"
+      />
+
+      <SnippetVault
+        language={exercise.language as SnippetCategory}
+        getCodeToSave={() => {
+          const ta = textareaRef.current;
+          const full = ta?.value ?? code;
+          const lang = exercise.language as SnippetCategory;
+          if (!ta) return { code: full, language: lang };
+          const start = ta.selectionStart ?? 0;
+          const end = ta.selectionEnd ?? 0;
+          return {
+            code: start !== end ? full.slice(start, end) : full,
+            language: lang,
+          };
+        }}
+        onInsert={(text) => insertSymbol(text)}
       />
 
       <HintSteps hints={exercise.hints} />
