@@ -42,6 +42,7 @@ import ResponsivePreviewFrame from "./ResponsivePreviewFrame";
 import { loadPreviewSize, savePreviewSize } from "@/lib/responsive-preview";
 import type { PreviewSizeId } from "@/lib/responsive-preview";
 import SensorLab from "./SensorLab";
+import GithubExport from "./GithubExport";
 
 type MobileView = "file" | "editor" | "preview" | "terminal" | "visual";
 type BottomTab = "terminal" | "console" | "visual";
@@ -1069,6 +1070,8 @@ export default function Workspace() {
         postToPreview={postToPreview}
         notice={sensorNotice}
       />
+
+      <GithubExport files={files} />
 
       {isDesktop ? (
         <div className="flex h-[calc(100dvh-215px)] min-h-[560px] flex-col overflow-hidden rounded-card border border-line bg-surface">
