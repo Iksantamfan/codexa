@@ -58,58 +58,62 @@ export default function ProgressContent() {
         </p>
       </header>
 
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card className="p-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Level</p>
-          <p className="mt-2 text-3xl font-bold tracking-tight text-ink">{level}</p>
-          <p className="mt-1 text-sm text-muted">{xpInLevel}/100 XP ke level {level + 1}</p>
-          <div className="mt-3">
-            <ProgressBar percent={xpInLevel} />
+      <Card className="p-5">
+        <div className="flex flex-col gap-5 sm:flex-row sm:divide-x sm:divide-line">
+          <div className="flex-1">
+            <p className="text-sm font-medium text-muted">Level</p>
+            <p className="mt-1.5 text-3xl font-bold tracking-tight text-ink">{level}</p>
+            <p className="mt-1 text-sm text-muted">{xpInLevel}/100 XP ke level {level + 1}</p>
+            <div className="mt-3">
+              <ProgressBar percent={xpInLevel} />
+            </div>
           </div>
-        </Card>
-        <Card className="p-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Total XP</p>
-          <p className="mt-2 text-3xl font-bold tracking-tight text-ink">{progress.xp}</p>
-          <p className="mt-1 text-sm text-muted">10 XP per pelajaran selesai</p>
-        </Card>
-        <Card className="p-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Streak</p>
-          <p className="mt-2 text-3xl font-bold tracking-tight text-ink">
-            {streak} <span className="text-lg font-medium text-muted">hari</span>
-          </p>
-          <p className="mt-1 text-sm text-muted">
-            {streak === 0
-              ? "Selesaikan satu pelajaran hari ini untuk memulai streak."
-              : "Pertahankan dengan belajar setiap hari."}
-          </p>
-        </Card>
-      </div>
+          <div className="flex-1 sm:pl-5">
+            <p className="text-sm font-medium text-muted">Total XP</p>
+            <p className="mt-1.5 text-3xl font-bold tracking-tight text-ink">{progress.xp}</p>
+            <p className="mt-1 text-sm text-muted">10 XP per pelajaran selesai</p>
+          </div>
+          <div className="flex-1 sm:pl-5">
+            <p className="text-sm font-medium text-muted">Streak</p>
+            <p className="mt-1.5 text-3xl font-bold tracking-tight text-ink">
+              {streak} <span className="text-lg font-medium text-muted">hari</span>
+            </p>
+            <p className="mt-1 text-sm text-muted">
+              {streak === 0
+                ? "Selesaikan satu pelajaran hari ini untuk memulai streak."
+                : "Pertahankan dengan belajar setiap hari."}
+            </p>
+          </div>
+        </div>
+      </Card>
 
       <section>
         <SectionTitle
           title="Progres per jalur"
           subtitle={`${progress.completed.length} dari ${totalLessons()} pelajaran selesai (${percent}%).`}
         />
-        <div className="grid gap-4 md:grid-cols-3">
-          {PATHS.map((path) => {
-            const pct = pathPercent(progress, path.id);
-            const count = pathCompletedCount(progress, path.id);
-            return (
-              <Card key={path.id} className="p-5">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-base font-semibold text-ink">{path.title}</h3>
-                  <span className="text-sm font-semibold text-ink">{pct}%</span>
-                </div>
-                <p className="mt-1 text-sm text-muted">
-                  {count}/{path.lessons.length} pelajaran selesai
-                </p>
-                <div className="mt-3">
-                  <ProgressBar percent={pct} />
-                </div>
-              </Card>
-            );
-          })}
-        </div>
+        <Card className="overflow-hidden">
+          <ul className="divide-y divide-line">
+            {PATHS.map((path) => {
+              const pct = pathPercent(progress, path.id);
+              const count = pathCompletedCount(progress, path.id);
+              return (
+                <li key={path.id} className="flex items-center gap-4 px-5 py-4">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold text-ink">{path.title}</span>
+                    <span className="block text-xs text-muted">
+                      {count}/{path.lessons.length} pelajaran selesai
+                    </span>
+                  </span>
+                  <span className="w-32 shrink-0 sm:w-48">
+                    <ProgressBar percent={pct} />
+                  </span>
+                  <span className="w-10 shrink-0 text-right text-sm font-semibold text-ink">{pct}%</span>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
       </section>
 
       <section>
@@ -127,7 +131,7 @@ export default function ProgressContent() {
             ))}
           </div>
           <p className="mt-3 text-xs text-muted">
-            Kotak hijau berarti ada aktivitas belajar pada tanggal tersebut.
+            Kotak ungu berarti ada aktivitas belajar pada tanggal tersebut.
           </p>
         </Card>
       </section>

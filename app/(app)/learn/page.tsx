@@ -6,6 +6,11 @@ export const metadata = {
   description: "Kurikulum HTML, CSS, dan JavaScript Codexa.",
 };
 
-export default function LearnPage() {
-  return <LearnContent />;
+export default async function LearnPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string }>;
+}) {
+  const { q } = await searchParams;
+  return <LearnContent q={q ?? ""} />;
 }

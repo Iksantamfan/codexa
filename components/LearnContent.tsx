@@ -2,27 +2,69 @@
 
 import Link from "next/link";
 import { useProgress } from "@/components/ProgressProvider";
-import { Badge, Card, ProgressBar, SectionTitle } from "@/components/ui";
+import { Badge, Card, EmptyState, ProgressBar, SectionTitle } from "@/components/ui";
 import { pathCompletedCount, pathPercent } from "@/lib/progress";
 import { PATHS } from "@/lib/curriculum";
 
-export default function LearnContent() {
+export default function LearnContent({ q = "" }: { q?: string }) {
   const { progress } = useProgress();
+  const query = q.trim().toLowerCase();
+  const matches = (text: string) => !query || text.toLowerCase().includes(query);
+
+  const visiblePaths = PATHS.map((path) => ({
+    path,
+    lessons: path.lessons.filter(
+      (lesson) =>
+        matches(lesson.title) ||
+        matches(lesson.description) ||
+        matches(path.title),
+    ),
+  })).filter(({ lessons }) => lessons.length > 0);
+  const totalMatches = visiblePaths.reduce(
+    (sum, { lessons }) => sum + lessons.length,
+    0,
+  );
 
   return (
     <div className="flex flex-col gap-6">
       <header>
         <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
-          Learn
+          {query ? `Hasil untuk "${q.trim()}"` : "Learn"}
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">
-          Tiga jalur dasar web development. Pelajari berurutan dari HTML, lalu
-          CSS, lalu JavaScript. Materi interaktif dengan editor dan latihan
-          hadir di Fase 2.
+          {query ? (
+            <>
+              {totalMatches} pelajaran cocok.{" "}
+              <Link href="/learn" className="font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
+                Hapus pencarian
+              </Link>
+            </>
+          ) : (
+            <>
+              Tiga jalur dasar web development. Pelajari berurutan dari HTML, lalu
+              CSS, lalu JavaScript. Materi interaktif dengan editor dan latihan
+              hadir di Fase 2.
+            </>
+          )}
         </p>
       </header>
 
-      {PATHS.map((path, pathIndex) => {
+      {query && totalMatches === 0 ? (
+        <EmptyState
+          title="Tidak ada pelajaran yang cocok"
+          description={`Tidak ada judul atau deskripsi pelajaran yang mengandung "${q.trim()}". Coba kata lain, misalnya "selector" atau "fungsi".`}
+        >
+          <Link
+            href="/learn"
+            className="rounded-[10px] bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-strong"
+          >
+            Lihat semua jalur
+          </Link>
+        </EmptyState>
+      ) : null}
+
+      {visiblePaths.map(({ path, lessons }) => {
+        const pathNumber = PATHS.findIndex((p) => p.id === path.id) + 1;
         const pct = pathPercent(progress, path.id);
         const count = pathCompletedCount(progress, path.id);
         return (
@@ -33,7 +75,7 @@ export default function LearnContent() {
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent-soft font-mono text-xs font-bold text-accent-ink">
-                        {String(pathIndex + 1).padStart(2, "0")}
+                        {String(pathNumber).padStart(2, "0")}
                       </span>
                       <h2 className="text-lg font-semibold text-ink">{path.title}</h2>
                       <Badge>{path.level}</Badge>
@@ -56,7 +98,9 @@ export default function LearnContent() {
                 </div>
               </div>
               <ol className="divide-y divide-line">
-                {path.lessons.map((lesson, lessonIndex) => {
+                {lessons.map((lesson) => {
+                  const lessonIndex =
+                    path.lessons.findIndex((l) => l.id === lesson.id) + 1;
                   const done = progress.completed.includes(`${path.id}/${lesson.id}`);
                   return (
                     <li key={lesson.id}>
@@ -94,10 +138,12 @@ export default function LearnContent() {
         );
       })}
 
-      <SectionTitle
-        title="Cara kerja Fase 2"
-        subtitle="Setiap pelajaran akan dibuka dalam tampilan split: penjelasan di kiri, editor kode dengan live preview di kanan, plus latihan dan cek pemahaman."
-      />
+      {!query ? (
+        <SectionTitle
+          title="Cara kerja Fase 2"
+          subtitle="Setiap pelajaran akan dibuka dalam tampilan split: penjelasan di kiri, editor kode dengan live preview di kanan, plus latihan dan cek pemahaman."
+        />
+      ) : null}
     </div>
   );
 }

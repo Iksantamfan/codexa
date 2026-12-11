@@ -75,7 +75,7 @@ export function Badge({
   };
   return (
     <span
-      className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}
+      className={`inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium ${tones[tone]}`}
     >
       {children}
     </span>
@@ -112,7 +112,7 @@ export function EmptyState({
   children?: ReactNode;
 }) {
   return (
-    <div className="glass rounded-card border-dashed border-line-strong px-6 py-10 text-center">
+    <div className="sheen rounded-card border border-dashed border-line-strong px-6 py-10 text-center">
       <p className="text-sm font-semibold text-ink">{title}</p>
       <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-muted">
         {description}
@@ -131,7 +131,7 @@ export function Card({
 }) {
   return (
     <div
-      className={`glass rounded-card ${className}`}
+      className={`sheen rounded-card border border-line ${className}`}
     >
       {children}
     </div>

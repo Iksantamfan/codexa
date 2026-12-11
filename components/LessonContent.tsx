@@ -32,7 +32,7 @@ export default function LessonContent({
           ← Semua jalur belajar
         </Link>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Badge tone="accent">Jalur {path.title}</Badge>
+          <Badge>Jalur {path.title}</Badge>
           <Badge>{lesson.minutes} menit</Badge>
           {done ? <Badge tone="accent">Selesai</Badge> : null}
         </div>

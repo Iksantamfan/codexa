@@ -14,7 +14,7 @@ import {
   pathPercent,
   xpIntoLevel,
 } from "@/lib/progress";
-import { PATHS, PROJECTS, getLesson, totalLessons } from "@/lib/curriculum";
+import { PATHS, PROJECTS, getLesson, totalLessons, type Path } from "@/lib/curriculum";
 
 function todayLabel(date: Date): string {
   return date.toLocaleDateString("id-ID", {
@@ -53,6 +53,12 @@ function last5WeeksActivity(activity: string[], ref: Date): number[] {
   return counts;
 }
 
+function pathColor(pathId: string): string {
+  if (pathId === "html") return "#f97316";
+  if (pathId === "css") return "#3b82f6";
+  return "#eab308";
+}
+
 function thumbLabel(pathId: string): string {
   if (pathId === "css") return "CSS";
   if (pathId === "javascript") return "JS";
@@ -85,14 +91,11 @@ function TrophyIcon({ className }: { className?: string }) {
   );
 }
 
-function RobotIcon({ className }: { className?: string }) {
+function ChatIcon({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={className ?? "h-5 w-5"} aria-hidden="true">
-      <rect x="5" y="8" width="14" height="11" rx="2.5" />
-      <path strokeLinecap="round" d="M12 8V4.5M8.5 4.5h7" />
-      <circle cx="9.2" cy="13" r="1" fill="currentColor" stroke="none" />
-      <circle cx="14.8" cy="13" r="1" fill="currentColor" stroke="none" />
-      <path strokeLinecap="round" d="M9.5 16.5h5" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 4V6a1 1 0 0 1 1-1Z" />
+      <path strokeLinecap="round" d="M8.5 10h7M8.5 13.5h4.5" />
     </svg>
   );
 }
@@ -113,32 +116,27 @@ function FolderIcon({ className }: { className?: string }) {
   );
 }
 
-function CodeWindowVisual() {
+function StarterCodeWindow({ path }: { path: Path }) {
   return (
-    <div className="relative w-full shrink-0 md:w-60" aria-hidden="true">
-      <div className="rotate-2 rounded-2xl bg-[#211d33] p-3 shadow-lift">
-        <div className="flex items-center gap-1.5">
-          <span className="h-2.5 w-2.5 rounded-full bg-[#ff5f57]" />
-          <span className="h-2.5 w-2.5 rounded-full bg-[#febc2e]" />
-          <span className="h-2.5 w-2.5 rounded-full bg-[#28c840]" />
-          <span className="ml-2 font-mono text-xs font-bold text-white/80">{"</>"}</span>
-        </div>
-        <div className="mt-3 space-y-2">
-          <div className="h-2 w-4/5 rounded bg-white/25" />
-          <div className="h-2 w-3/5 rounded bg-white/15" />
-          <div className="h-2 w-2/3 rounded bg-[#7c3aed]/70" />
-          <div className="h-2 w-1/2 rounded bg-white/15" />
-        </div>
+    <div
+      className="sheen-dark w-full shrink-0 rounded-2xl bg-[#211d33] md:w-72"
+      aria-label={`Contoh awal ${path.title}`}
+    >
+      <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2.5">
+        <span
+          className="h-2 w-2 rounded-full"
+          style={{ background: pathColor(path.id) }}
+          aria-hidden="true"
+        />
+        <span className="font-mono text-xs text-white/70">{path.file}</span>
       </div>
-      <span className="absolute -right-2 top-3 -rotate-6 rounded-md bg-chip-html px-2 py-1 text-[11px] font-bold text-white shadow-card">
-        HTML
-      </span>
-      <span className="absolute -right-1 top-1/2 rotate-3 rounded-md bg-chip-css px-2 py-1 text-[11px] font-bold text-white shadow-card">
-        CSS
-      </span>
-      <span className="absolute -right-2 bottom-3 -rotate-3 rounded-md bg-chip-js px-2 py-1 text-[11px] font-bold text-white shadow-card">
-        JS
-      </span>
+      <pre className="overflow-x-auto px-4 py-3.5 font-mono text-[13px] leading-relaxed text-white/85">
+        {path.starter.map((line, i) => (
+          <code key={i} className="block whitespace-pre">
+            {line || " "}
+          </code>
+        ))}
+      </pre>
     </div>
   );
 }
@@ -169,6 +167,16 @@ export default function DashboardContent({ userName }: { userName: string }) {
     ? currentPath.lessons.findIndex((l) => l.id === nextDetail.lesson.id) + 1
     : 0;
   const firstProject = PROJECTS[0];
+  const lastActive =
+    progress.activity.length > 0
+      ? [...progress.activity].sort().pop() ?? null
+      : null;
+  const lastActiveLabel = lastActive
+    ? new Date(`${lastActive}T00:00:00`).toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "short",
+      })
+    : null;
 
   const chartPoints = weeks
     .map((c, i) => `${10 + i * 45},${70 - (c / 7) * 56}`)
@@ -176,22 +184,14 @@ export default function DashboardContent({ userName }: { userName: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <header className="relative">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-4 right-0 hidden h-44 w-72 lg:block"
-        >
-          <div className="absolute right-8 top-2 h-32 w-32 rotate-12 rounded-[2rem] bg-accent/15 blur-[1px]" />
-          <div className="absolute right-0 top-10 h-24 w-24 -rotate-6 rounded-[1.5rem] bg-white/60 shadow-card" />
-          <div className="absolute right-24 top-16 h-14 w-14 rotate-45 rounded-2xl bg-accent-soft" />
-        </div>
+      <header>
         <p className="text-sm text-muted">{now ? todayLabel(now) : " "}</p>
-        <h1 className="relative mt-1 max-w-xl text-3xl font-extrabold leading-[1.1] tracking-tight text-ink sm:text-4xl lg:text-[2.75rem]">
+        <h1 className="mt-1 max-w-xl text-3xl font-extrabold leading-[1.1] tracking-tight text-ink sm:text-4xl lg:text-[2.75rem]">
           Selamat datang kembali, {userName}
         </h1>
-        <p className="relative mt-2 max-w-xl text-sm leading-relaxed text-ink-soft sm:text-base">
+        <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-soft sm:text-base">
           {loaded && nextDetail
-            ? "Lanjutkan dari tempat terakhir kamu berhenti. Satu pelajaran hari ini sudah cukup untuk maju."
+            ? `Berikutnya: ${nextDetail.lesson.title}, ${nextDetail.lesson.minutes} menit.`
             : loaded
               ? "Semua pelajaran di jalur ini sudah selesai. Kerja bagus, lanjutkan ke proyek terpandu."
               : "Memuat progres belajar kamu..."}
@@ -199,7 +199,7 @@ export default function DashboardContent({ userName }: { userName: string }) {
       </header>
 
       {!SUPABASE_CONFIGURED ? (
-        <div className="glass rounded-card px-5 py-4">
+        <div className="rounded-card border border-line bg-accent-soft px-5 py-4">
           <p className="text-sm font-semibold text-accent-ink">
             Supabase belum dikonfigurasi
           </p>
@@ -211,77 +211,134 @@ export default function DashboardContent({ userName }: { userName: string }) {
         </div>
       ) : null}
 
+      {/* Hero: satu titik fokus, pelajaran berikutnya */}
+      <Card className="sheen-strong p-5 sm:p-6">
+        <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-muted">Jalur belajar kamu</p>
+            <h2 className="mt-2 text-xl font-bold leading-snug tracking-tight text-ink sm:text-2xl">
+              {currentPath.title}
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              HTML • CSS • JavaScript
+            </p>
+            <div className="mt-4">
+              <div className="flex items-center justify-between text-sm">
+                <span className="font-semibold text-ink">{pathPct}% selesai</span>
+                <span className="text-muted">
+                  {pathDone} / {currentPath.lessons.length} pelajaran
+                </span>
+              </div>
+              <div className="mt-2">
+                <ProgressBar percent={pathPct} />
+              </div>
+            </div>
+            <div className="mt-5">
+              {nextDetail ? (
+                <Link
+                  href={`/learn/${nextDetail.path.id}/${nextDetail.lesson.id}`}
+                  className="inline-flex items-center gap-2 rounded-[10px] bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
+                >
+                  <span aria-hidden="true">▶</span>
+                  Lanjutkan Belajar
+                </Link>
+              ) : (
+                <Link
+                  href="/projects"
+                  className="inline-flex items-center gap-2 rounded-[10px] bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
+                >
+                  Lihat Proyek Terpandu
+                </Link>
+              )}
+            </div>
+          </div>
+          <StarterCodeWindow path={currentPath} />
+        </div>
+      </Card>
+
+      {/* Tiga jalur sebagai satu perjalanan, bukan tiga kartu kembar */}
+      <section>
+        <SectionTitle
+          title="Jalur belajar"
+          subtitle="Mulai dari HTML, lanjut CSS, lalu JavaScript."
+        />
+        <Card className="overflow-hidden">
+          <ul className="divide-y divide-line">
+            {PATHS.map((path, i) => {
+              const pct = pathPercent(progress, path.id);
+              const count = pathCompletedCount(progress, path.id);
+              const isCurrent = path.id === currentPath.id;
+              const isDone = pct === 100;
+              return (
+                <li key={path.id}>
+                  <Link
+                    href="/learn"
+                    className={`flex items-center gap-3 px-5 py-4 transition-colors hover:bg-surface-soft sm:gap-4 ${
+                      isCurrent ? "bg-accent-soft/40" : ""
+                    }`}
+                  >
+                    <span className="font-mono text-sm font-bold text-muted">
+                      {String(i + 1).padStart(2, "0")}
+                    </span>
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ background: pathColor(path.id) }}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-ink">
+                        {path.title}
+                        {isCurrent ? (
+                          <span className="ml-2 text-xs font-medium text-muted">
+                            Sedang berjalan
+                          </span>
+                        ) : null}
+                        {isDone && !isCurrent ? (
+                          <span className="ml-2 text-xs font-medium text-muted">
+                            Selesai
+                          </span>
+                        ) : null}
+                      </span>
+                      <span className="block truncate text-xs text-muted">
+                        {path.tagline}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-right">
+                      <span className="block text-sm font-semibold text-ink">{pct}%</span>
+                      <span className="block text-xs text-muted">
+                        {count}/{path.lessons.length} pelajaran
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </Card>
+      </section>
+
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="flex flex-col gap-5 lg:col-span-2">
-          <Card className="p-5 sm:p-6">
-            <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
-                  <span className="inline-block h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
-                  Jalur Belajar Kamu
-                </p>
-                <h2 className="mt-2 text-xl font-bold leading-snug tracking-tight text-ink sm:text-2xl">
-                  {currentPath.title}
-                </h2>
-                <p className="mt-1 text-sm text-muted">
-                  HTML • CSS • JavaScript
-                </p>
-                <div className="mt-4">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="font-semibold text-ink">{pathPct}% selesai</span>
-                    <span className="text-muted">
-                      {pathDone} / {currentPath.lessons.length} pelajaran
-                    </span>
-                  </div>
-                  <div className="mt-2">
-                    <ProgressBar percent={pathPct} />
-                  </div>
-                </div>
-                <div className="mt-5">
-                  {nextDetail ? (
-                    <Link
-                      href={`/learn/${nextDetail.path.id}/${nextDetail.lesson.id}`}
-                      className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
-                    >
-                      <span aria-hidden="true">▶</span>
-                      Lanjutkan Belajar
-                    </Link>
-                  ) : (
-                    <Link
-                      href="/projects"
-                      className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
-                    >
-                      Lihat Proyek Terpandu
-                    </Link>
-                  )}
-                </div>
-              </div>
-              <CodeWindowVisual />
-            </div>
-          </Card>
-
+          {/* Lanjutkan belajar: kartu pelajaran berikutnya */}
           <section>
             <SectionTitle
-              title="Lanjutkan Belajar"
+              title="Lanjutkan belajar"
               action={
-                <Link href="/learn" className="text-sm font-medium text-accent hover:text-accent-strong">
-                  Lihat semua →
+                <Link href="/learn" className="text-sm font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
+                  Lihat semua
                 </Link>
               }
             />
             {nextDetail ? (
               <Card className="p-5">
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                  <div className="flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-2xl bg-[#211d33] shadow-card sm:h-28 sm:w-28">
+                  <div className="sheen-dark flex h-24 w-24 shrink-0 flex-col items-center justify-center rounded-2xl bg-[#211d33] sm:h-28 sm:w-28">
                     <span className="font-mono text-2xl font-bold text-white">
                       {thumbLabel(nextDetail.path.id)}
                     </span>
-                    <span className="mt-1 text-[10px] font-semibold uppercase tracking-widest text-white/60">
-                      {nextDetail.path.id}
-                    </span>
                   </div>
                   <div className="min-w-0 flex-1">
-                    <Badge tone="accent">
+                    <Badge>
                       Pelajaran {lessonIndex} • {nextDetail.path.title}
                     </Badge>
                     <h3 className="mt-2 text-lg font-bold leading-snug text-ink">
@@ -297,7 +354,7 @@ export default function DashboardContent({ userName }: { userName: string }) {
                   </div>
                   <Link
                     href={`/learn/${nextDetail.path.id}/${nextDetail.lesson.id}`}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-[10px] bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                   >
                     <span aria-hidden="true">▶</span>
                     Lanjutkan Pelajaran
@@ -313,7 +370,7 @@ export default function DashboardContent({ userName }: { userName: string }) {
                 </p>
                 <Link
                   href="/projects"
-                  className="mt-4 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                  className="mt-4 inline-flex items-center gap-2 rounded-[10px] bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                 >
                   Lihat Proyek Terpandu
                 </Link>
@@ -321,12 +378,14 @@ export default function DashboardContent({ userName }: { userName: string }) {
             )}
           </section>
 
+          {/* Progres: grafik menjawab satu pertanyaan */}
           <section>
             <SectionTitle
-              title="Progres Kamu"
+              title="Seberapa konsisten kamu?"
+              subtitle="Hari aktif per minggu, 5 minggu terakhir, dihitung dari aktivitasmu."
               action={
-                <Link href="/progress" className="text-sm font-medium text-accent hover:text-accent-strong">
-                  Lihat detail →
+                <Link href="/progress" className="text-sm font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
+                  Lihat detail
                 </Link>
               }
             />
@@ -352,7 +411,8 @@ export default function DashboardContent({ userName }: { userName: string }) {
                     return (
                       <li key={path.id} className="flex items-center gap-3 text-sm">
                         <span
-                          className="h-2.5 w-2.5 shrink-0 rounded-full bg-accent"
+                          className="h-2.5 w-2.5 shrink-0 rounded-full"
+                          style={{ background: pathColor(path.id) }}
                           aria-hidden="true"
                         />
                         <span className="flex-1 font-medium text-ink">{path.title}</span>
@@ -362,11 +422,8 @@ export default function DashboardContent({ userName }: { userName: string }) {
                   })}
                 </ul>
               </div>
-              <div className="mt-6 border-t border-white/60 pt-5">
-                <p className="text-xs font-medium text-muted">
-                  Hari aktif per minggu (5 minggu terakhir)
-                </p>
-                <svg viewBox="0 0 200 80" className="mt-2 w-full" role="img" aria-label="Grafik hari aktif 5 minggu terakhir">
+              <div className="mt-6 border-t border-line pt-5">
+                <svg viewBox="0 0 200 80" className="w-full" role="img" aria-label="Grafik hari aktif 5 minggu terakhir">
                   <line x1="10" y1="24" x2="190" y2="24" stroke="var(--color-line)" strokeWidth="1" />
                   <line x1="10" y1="47" x2="190" y2="47" stroke="var(--color-line)" strokeWidth="1" />
                   <line x1="10" y1="70" x2="190" y2="70" stroke="var(--color-line)" strokeWidth="1" />
@@ -391,11 +448,8 @@ export default function DashboardContent({ userName }: { userName: string }) {
                   ))}
                 </svg>
                 <div className="flex justify-between text-[11px] text-muted">
-                  <span>M5</span>
-                  <span>M4</span>
-                  <span>M3</span>
-                  <span>M2</span>
-                  <span>M1</span>
+                  <span>5 minggu lalu</span>
+                  <span>Minggu ini</span>
                 </div>
               </div>
             </Card>
@@ -406,15 +460,19 @@ export default function DashboardContent({ userName }: { userName: string }) {
           <Card className="p-5">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted">
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-muted">
                   <FlameIcon className="h-4 w-4 text-chip-html" />
-                  Streak Kamu
+                  Streak kamu
                 </p>
                 <p className="mt-2 text-4xl font-extrabold tracking-tight text-ink">
                   {streak} hari
                 </p>
                 <p className="mt-1 text-sm text-muted">
-                  Terus pertahankan konsistensinya!
+                  {streak === 0
+                    ? "Selesaikan satu pelajaran hari ini untuk mulai."
+                    : lastActiveLabel
+                      ? `Terakhir aktif ${lastActiveLabel}.`
+                      : "Terus pertahankan konsistensinya!"}
                 </p>
               </div>
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
@@ -437,59 +495,79 @@ export default function DashboardContent({ userName }: { userName: string }) {
           </Card>
 
           <section>
-            <SectionTitle title="Akses Cepat" />
-            <div className="grid grid-cols-4 gap-3 lg:grid-cols-2">
-              <Link href="/workspace" className="glass rounded-card flex flex-col gap-2 p-3.5 transition-shadow hover:shadow-lift lg:p-4">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
-                  <CodeIcon />
-                </span>
-                <span className="text-xs font-semibold leading-tight text-ink sm:text-sm">
-                  Workspace
-                </span>
-              </Link>
-              <Link href="/challenges" className="glass rounded-card flex flex-col gap-2 p-3.5 transition-shadow hover:shadow-lift lg:p-4">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
-                  <TrophyIcon />
-                </span>
-                <span className="text-xs font-semibold leading-tight text-ink sm:text-sm">
-                  Challenges
-                </span>
-              </Link>
-              <Link href="/projects" className="glass rounded-card flex flex-col gap-2 p-3.5 transition-shadow hover:shadow-lift lg:p-4">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
-                  <FolderIcon />
-                </span>
-                <span className="text-xs font-semibold leading-tight text-ink sm:text-sm">
-                  Projects
-                </span>
-              </Link>
-              <div className="glass rounded-card flex flex-col gap-2 p-3.5 opacity-80 lg:p-4">
-                <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
-                  <RobotIcon />
-                </span>
-                <span className="text-xs font-semibold leading-tight text-ink sm:text-sm">
-                  Tanya AI
-                </span>
-                <span className="text-[10px] font-medium text-muted">Segera di Fase 5</span>
-              </div>
-            </div>
+            <SectionTitle title="Akses cepat" />
+            <Card className="overflow-hidden">
+              <ul className="divide-y divide-line">
+                <li>
+                  <Link href="/workspace" className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-surface-soft">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent-ink">
+                      <CodeIcon />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-ink">Workspace</span>
+                      <span className="block truncate text-xs text-muted">
+                        Editor dan terminal, hadir penuh di Fase 3
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/challenges" className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-surface-soft">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent-ink">
+                      <TrophyIcon />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-ink">Challenges</span>
+                      <span className="block truncate text-xs text-muted">
+                        Tantangan coding, hadir di Fase 4
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/projects" className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-surface-soft">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent-ink">
+                      <FolderIcon />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-ink">Projects</span>
+                      <span className="block truncate text-xs text-muted">
+                        {PROJECTS.length} proyek terpandu
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+                <li>
+                  <div className="flex items-center gap-3 px-5 py-3.5 opacity-80">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent-ink">
+                      <ChatIcon />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-ink">Tanya AI</span>
+                      <span className="block truncate text-xs text-muted">
+                        Segera di Fase 5
+                      </span>
+                    </span>
+                  </div>
+                </li>
+              </ul>
+            </Card>
           </section>
 
           {firstProject ? (
             <section>
               <SectionTitle
-                title="Proyek Terbaru"
+                title="Proyek terbaru"
                 action={
-                  <Link href="/projects" className="text-sm font-medium text-accent hover:text-accent-strong">
-                    Lihat semua →
+                  <Link href="/projects" className="text-sm font-medium text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
+                    Lihat semua
                   </Link>
                 }
               />
               <Link href="/projects" className="block">
                 <Card className="flex items-center gap-4 p-4 transition-shadow hover:shadow-lift">
                   <span
-                    className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl font-mono text-lg font-bold text-white"
-                    style={{ background: "linear-gradient(135deg, #7c3aed, #4c1d95)" }}
+                    className="sheen-dark flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-[#211d33] font-mono text-lg font-bold text-white"
                     aria-hidden="true"
                   >
                     {"</>"}
@@ -502,7 +580,6 @@ export default function DashboardContent({ userName }: { userName: string }) {
                       {firstProject.milestones} langkah • {firstProject.minutes} menit
                     </span>
                   </span>
-                  <Badge tone="accent">Terpandu</Badge>
                 </Card>
               </Link>
             </section>

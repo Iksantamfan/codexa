@@ -12,6 +12,8 @@ export type Path = {
   tagline: string;
   description: string;
   level: string;
+  file: string;
+  starter: string[];
   lessons: Lesson[];
 };
 
@@ -23,6 +25,8 @@ export const PATHS: Path[] = [
     description:
       "Pelajari cara menyusun halaman web dengan elemen HTML: dari struktur dokumen sampai form dan semantic HTML.",
     level: "Pemula",
+    file: "index.html",
+    starter: ["<h1>Halo, dunia</h1>", "<p>Ini paragraf pertamaku.</p>", "<a href=\"/learn\">Mulai belajar</a>"],
     lessons: [
       {
         id: "pengenalan-html",
@@ -141,6 +145,8 @@ export const PATHS: Path[] = [
     description:
       "Pelajari cara menata halaman web: selector, warna, box model, flexbox, grid, sampai desain responsif dan animasi.",
     level: "Pemula",
+    file: "style.css",
+    starter: ["h1 {", "  color: #6d28d9;", "}"],
     lessons: [
       {
         id: "pengenalan-css",
@@ -271,6 +277,8 @@ export const PATHS: Path[] = [
     description:
       "Pelajari bahasa yang membuat web hidup: variabel, kondisi, loop, fungsi, array, object, DOM, event, dan async.",
     level: "Pemula",
+    file: "script.js",
+    starter: ["const nama = \"Iksan\";", "console.log(\"Halo, \" + nama);"],
     lessons: [
       {
         id: "pengenalan-javascript",

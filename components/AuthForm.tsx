@@ -102,7 +102,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
         <p className="mt-2 text-sm text-muted">Learn. Code. Experiment. Build.</p>
       </div>
 
-      <div className="glass rounded-card p-6 sm:p-8">
+      <div className="sheen rounded-card border border-line p-6 sm:p-8">
         <h1 className="text-xl font-bold tracking-tight text-ink">
           {isRegister ? "Buat akun" : "Masuk ke Codexa"}
         </h1>
@@ -207,14 +207,14 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
           {isRegister ? (
             <>
               Sudah punya akun?{" "}
-              <Link href="/login" className="font-medium text-accent hover:text-accent-strong">
+              <Link href="/login" className="font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
                 Masuk
               </Link>
             </>
           ) : (
             <>
               Belum punya akun?{" "}
-              <Link href="/register" className="font-medium text-accent hover:text-accent-strong">
+              <Link href="/register" className="font-semibold text-ink underline decoration-line underline-offset-4 hover:decoration-ink">
                 Daftar
               </Link>
             </>
