@@ -95,6 +95,26 @@ export default function ChallengesContent() {
         </p>
       </header>
 
+      <Link href="/duel" className="block min-h-11 rounded-card">
+        <Card className="flex items-center gap-3 p-5 transition-colors hover:border-line-strong">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-xs font-bold text-accent-ink" aria-hidden="true">
+            VS
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-ink">
+              Duel Kode
+            </span>
+            <span className="block text-xs leading-relaxed text-muted">
+              Tantang temanmu 1 lawan 1 dengan kode undangan, soal yang sama,
+              siapa yang pertama lolos semua test menang.
+            </span>
+          </span>
+          <span className="shrink-0 text-sm font-semibold text-accent-ink">
+            Mainkan
+          </span>
+        </Card>
+      </Link>
+
       <Link href="/detektif-bug" className="block min-h-11 rounded-card">
         <Card className="flex items-center gap-3 p-5 transition-colors hover:border-line-strong">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent-soft text-base font-bold text-accent-ink" aria-hidden="true">

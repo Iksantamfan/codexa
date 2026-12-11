@@ -38,7 +38,18 @@ function buildPreviewDoc(code: string, language: string): string {
   return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33}</style></head><body>${code}</body></html>`;
 }
 
-export default function ChallengeRunner({ challenge }: { challenge: Challenge }) {
+export default function ChallengeRunner({
+  challenge,
+  onResult,
+}: {
+  challenge: Challenge;
+  /** Dipanggil tiap selesai dinilai, dipakai Duel Kode untuk melapor progres ke lawan. */
+  onResult?: (result: {
+    passed: boolean;
+    passedTests: number;
+    totalTests: number;
+  }) => void;
+}) {
   const draftKey = `codexa-challenge-draft-${challenge.id}`;
   const [code, setCode] = useState(challenge.starterCode);
   const [results, setResults] = useState<GradeResult[] | null>(null);
@@ -99,6 +110,7 @@ export default function ChallengeRunner({ challenge }: { challenge: Challenge })
     setResults(graded);
     setGraded(true);
     setGrading(false);
+    onResult?.({ passed, passedTests: passedCount, totalTests: graded.length });
     saveChallengeResult(challenge.id, {
       passed,
       passedTests: passedCount,
