@@ -17,6 +17,11 @@ import CompareControls from "./CompareControls";
 import { detectCssValueAt } from "@/lib/css-values";
 import type { CssValueToken } from "@/lib/css-values";
 import CssValueSlider from "./CssValueSlider";
+import { formatCode } from "@/lib/code-format";
+import type { FormatLanguage } from "@/lib/code-format";
+import { findTagPairAt } from "@/lib/tag-pair";
+import type { TagPair } from "@/lib/tag-pair";
+import TagPairBar from "./TagPairBar";
 import DevToolsPanel from "./DevToolsPanel";
 import HintSteps from "./HintSteps";
 import SlowMotionPanel from "./SlowMotionPanel";
@@ -169,6 +174,9 @@ export default function CodeRunner({
   const [cssValue, setCssValue] = useState<CssValueToken | null>(null);
   const cssValueRef = useRef<CssValueToken | null>(null);
   const dismissedRangeRef = useRef<{ from: number; to: number } | null>(null);
+  const [tagPair, setTagPair] = useState<TagPair | null>(null);
+  const [cursorPos, setCursorPos] = useState(0);
+  const [formatNote, setFormatNote] = useState<string | null>(null);
   const [compareOn, setCompareOn] = useState(false);
   const [opacity, setOpacity] = useState(COMPARE_DEFAULT_OPACITY);
   const [offset, setOffset] = useState<CompareOffset>({ x: 0, y: 0 });
@@ -519,11 +527,63 @@ export default function CodeRunner({
     recordSnapshot(current, "manual");
   };
 
+  // Garis pasangan tag (hanya latihan HTML): cari pasangan tag di
+  // posisi kursor. Dipanggil bersama deteksi slider nilai CSS.
+  const detectTagPair = () => {
+    const ta = textareaRef.current;
+    if (!ta || exercise.language !== "html") {
+      setTagPair(null);
+      return;
+    }
+    const pos = ta.selectionStart ?? 0;
+    const pair = findTagPairAt(ta.value, pos);
+    setTagPair(pair);
+    setCursorPos(pos);
+  };
+
+  // Garis pasangan tag: pindah kursor ke ujung pasangan yang satunya.
+  // Sengaja tanpa focus supaya keyboard HP tidak tiba-tiba muncul.
+  const jumpToTag = (pos: number) => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    ta.setSelectionRange(pos, pos);
+    const line = (ta.value.slice(0, pos).match(/\n/g) ?? []).length + 1;
+    ta.scrollTop = Math.max(0, (line - 3) * 21);
+  };
+
+  // Rapikan: ganti seluruh isi editor dengan versi yang sudah rapi.
+  // execCommand menjaga riwayat undo bawaan browser; kalau tidak
+  // tersedia, ganti lewat state.
+  const formatLessonCode = () => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const current = ta.value;
+    const formatted = formatCode(
+      current,
+      exercise.language as FormatLanguage,
+    );
+    if (formatted === current) {
+      setFormatNote("Sudah rapi");
+      window.setTimeout(() => setFormatNote(null), 1500);
+      return;
+    }
+    ta.focus();
+    ta.setSelectionRange(0, current.length);
+    const ok =
+      typeof document.execCommand === "function" &&
+      document.execCommand("insertText", false, formatted);
+    if (!ok) setCode(formatted);
+    setFormatNote("Kode dirapikan");
+    window.setTimeout(() => setFormatNote(null), 1500);
+    window.setTimeout(() => detectTagPair(), 0);
+  };
+
   // Slider nilai CSS: deteksi dari nilai textarea yang sedang tampil
   // (bukan state, supaya tidak ketinggalan setelah execCommand).
   const detectAtCursor = () => {
     const ta = textareaRef.current;
     if (!ta) return;
+    detectTagPair();
     if (exercise.language !== "css" && exercise.language !== "html") {
       cssValueRef.current = null;
       setCssValue(null);
@@ -599,6 +659,8 @@ export default function CodeRunner({
     cssValueRef.current = null;
     dismissedRangeRef.current = null;
     setCssValue(null);
+    setTagPair(null);
+    setFormatNote(null);
     setCompareOn(false);
     setOpacity(COMPARE_DEFAULT_OPACITY);
     setOffset({ x: 0, y: 0 });
@@ -669,6 +731,16 @@ export default function CodeRunner({
               Jalan Lambat
             </button>
           ) : null}
+          {formatNote ? (
+            <span className="text-xs text-white/60">{formatNote}</span>
+          ) : null}
+          <button
+            type="button"
+            onClick={formatLessonCode}
+            className="min-h-11 rounded-lg border border-white/20 px-3 py-1.5 text-xs font-semibold text-white/85 transition-colors hover:bg-white/10"
+          >
+            Rapikan
+          </button>
           <button
             type="button"
             onClick={reset}
@@ -698,6 +770,13 @@ export default function CodeRunner({
             token={cssValue}
             onApply={applyCssValue}
             onClose={closeCssValue}
+          />
+        ) : null}
+        {tagPair !== null ? (
+          <TagPairBar
+            pair={tagPair}
+            cursorPos={cursorPos}
+            onJump={jumpToTag}
           />
         ) : null}
         <textarea
