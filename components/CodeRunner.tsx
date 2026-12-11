@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LessonExample, LessonExercise } from "@/lib/curriculum";
 import { friendlyErrorRuntimeScript } from "@/lib/friendly-errors";
 import { highlightScript, keyToPath } from "@/lib/dom-visualizer";
@@ -19,6 +19,16 @@ import type { CssValueToken } from "@/lib/css-values";
 import CssValueSlider from "./CssValueSlider";
 import DevToolsPanel from "./DevToolsPanel";
 import HintSteps from "./HintSteps";
+import SlowMotionPanel from "./SlowMotionPanel";
+import {
+  extractVarNames,
+  lineRange,
+  multisetDiff,
+  planSlowSteps,
+  prefixUpTo,
+  slowVarReportScript,
+} from "@/lib/slow-motion";
+import type { SlowPlan, SlowVarValue } from "@/lib/slow-motion";
 import SymbolToolbar from "./SymbolToolbar";
 import TimeMachine from "./TimeMachine";
 import {
@@ -59,6 +69,8 @@ function injectHighlight(doc: string, path: number[]): string {
 type SrcDocOptions = {
   highlightPath?: number[] | null;
   inspectExpr?: string;
+  /** Nama variabel yang dilaporkan nilainya setelah kode jalan. */
+  slowVars?: string[];
 };
 
 function buildSrcDoc(
@@ -79,6 +91,10 @@ function buildSrcDoc(
     const inspectEval = expr
       ? `\ntry { var __codexaVal = eval(${JSON.stringify(expr)}); window.parent.postMessage({ source: 'codexa-runner', type: 'inspect', values: [{ kind: __kindOf(__codexaVal), text: __previewOf(__codexaVal) }] }, '*'); } catch (__codexaErr) { window.parent.postMessage({ source: 'codexa-runner', type: 'inspect', values: [{ kind: 'error', text: __codexaErr.message }] }, '*'); }`
       : "";
+    const slowEval =
+      (opts.slowVars ?? []).length > 0
+        ? `\n${slowVarReportScript(opts.slowVars ?? [])}`
+        : "";
     return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:ui-monospace,monospace;padding:16px;color:#221d33;background:#fff}pre{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}</style></head><body><pre id="out"></pre><script>
 ${friendlyErrorRuntimeScript()}
 const out = document.getElementById('out');
@@ -89,7 +105,7 @@ function __postValues(list){ try { window.parent.postMessage({ source: 'codexa-r
 ['log','error','warn'].forEach(function(m){ const orig = console[m]; console[m] = function(){ const raw = Array.prototype.slice.call(arguments); const args = raw.map(function(a){ try { return typeof a === 'object' ? JSON.stringify(a) : String(a); } catch(e){ return String(a); } }); out.textContent += args.join(' ') + '\\n'; __postValues(raw.map(function(v){ return { kind: __kindOf(v), text: __previewOf(v) }; })); if (orig) orig.apply(console, arguments); }; });
 window.onerror = function(msg){ showErr(msg); };
 try {
-${safe}${inspectEval}
+${safe}${inspectEval}${slowEval}
 } catch (e) { showErr(e.message); }
 </script></body></html>`;
   }
@@ -131,6 +147,12 @@ export default function CodeRunner({
   const [restored, setRestored] = useState(false);
   const [devOpen, setDevOpen] = useState(false);
   const [devValues, setDevValues] = useState<InspectorValue[]>([]);
+  // Mode Jalan Lambat: langkah aktif -1 berarti belum mulai.
+  const [slowActive, setSlowActive] = useState(false);
+  const [slowPlan, setSlowPlan] = useState<SlowPlan | null>(null);
+  const [slowStepIdx, setSlowStepIdx] = useState(-1);
+  const [slowVars, setSlowVars] = useState<SlowVarValue[]>([]);
+  const [slowPrevValues, setSlowPrevValues] = useState<InspectorValue[]>([]);
   const [inspectResult, setInspectResult] = useState<InspectorValue | null>(
     null,
   );
@@ -214,6 +236,22 @@ export default function CodeRunner({
       } | null;
       if (!data || data.source !== "codexa-runner") return;
       const values = Array.isArray(data.values) ? data.values : [];
+      if (data.type === "slowvar") {
+        const vars = values as unknown as SlowVarValue[];
+        if (vars.length > 0) {
+          setSlowVars((prev) => {
+            const next = [...prev];
+            for (const v of vars) {
+              if (typeof v.name !== "string") continue;
+              const i = next.findIndex((x) => x.name === v.name);
+              if (i >= 0) next[i] = v;
+              else next.push(v);
+            }
+            return next;
+          });
+        }
+        return;
+      }
       if (data.type === "inspect") {
         setInspectResult(values[0] ?? null);
         return;
@@ -311,7 +349,94 @@ export default function CodeRunner({
     }
   };
 
+  // Mode Jalan Lambat (hanya JavaScript): jalankan awalan kode sampai
+  // batas langkah di iframe yang sama seperti Jalankan biasa, lalu
+  // laporkan nilai variabel tingkat atas di langkah itu.
+  const exitSlow = () => {
+    setSlowActive(false);
+    setSlowPlan(null);
+    setSlowStepIdx(-1);
+    setSlowVars([]);
+    setSlowPrevValues([]);
+  };
+
+  const startSlow = () => {
+    const current = textareaRef.current?.value ?? code;
+    setSlowPlan(planSlowSteps(current));
+    setSlowActive(true);
+    setSlowStepIdx(-1);
+    setSlowVars([]);
+    setDevValues([]);
+    setSlowPrevValues([]);
+  };
+
+  const stepSlow = () => {
+    if (!slowPlan || exercise.language !== "javascript") return;
+    const nextIdx = slowStepIdx + 1;
+    if (nextIdx >= slowPlan.steps.length) {
+      setSlowStepIdx(slowPlan.steps.length);
+      return;
+    }
+    const step = slowPlan.steps[nextIdx];
+    const current = textareaRef.current?.value ?? code;
+    const prefix = prefixUpTo(current, step.endLine);
+    const names = extractVarNames(prefix);
+    setSlowPrevValues(devValues);
+    setDevValues([]);
+    setSlowVars([]);
+    setSlowStepIdx(nextIdx);
+    setSrcDoc(
+      buildSrcDoc(prefix, exercise.language, {
+        highlightPath,
+        inspectExpr: "",
+        slowVars: names,
+      }),
+    );
+    setLoaded(false);
+  };
+
+  const runAllSlow = () => {
+    exitSlow();
+    run();
+  };
+
+  const restartSlow = () => {
+    setSlowStepIdx(-1);
+    setSlowVars([]);
+    setDevValues([]);
+    setSlowPrevValues([]);
+    setSrcDoc(null);
+    setLoaded(false);
+  };
+
+  // Keluaran console.log yang baru muncul di langkah ini (selisih
+  // dengan keluaran langkah sebelumnya, dihitung per kemunculan).
+  const slowNewValues = useMemo(
+    () => (slowActive ? multisetDiff(slowPrevValues, devValues) : []),
+    [slowActive, slowPrevValues, devValues],
+  );
+
+  // Sorot baris aktif di editor: pilih baris itu di textarea supaya
+  // terlihat, dan gulir supaya barisnya kelihatan. Tanpa focus,
+  // supaya keyboard HP tidak tiba-tiba muncul.
+  useEffect(() => {
+    if (!slowActive || !slowPlan) return;
+    if (slowStepIdx < 0 || slowStepIdx >= slowPlan.steps.length) return;
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const step = slowPlan.steps[slowStepIdx];
+    const range = lineRange(code, step.lineNo);
+    try {
+      ta.setSelectionRange(range.start, range.end);
+      ta.scrollTop = Math.max(0, (step.lineNo - 2) * 21);
+    } catch {
+      // Abaikan, panel tetap menampilkan baris aktif.
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [slowActive, slowStepIdx, slowPlan]);
+
   const run = (codeArg?: string) => {
+    if (slowActive) exitSlow();
     const current = codeArg ?? code;
     const text = renderedText(current, exercise.language);
     const results: CheckResult[] = exercise.checks.map((check) => ({
@@ -443,6 +568,11 @@ export default function CodeRunner({
     setCompareOn(false);
     setOpacity(COMPARE_DEFAULT_OPACITY);
     setOffset({ x: 0, y: 0 });
+    setSlowActive(false);
+    setSlowPlan(null);
+    setSlowStepIdx(-1);
+    setSlowVars([]);
+    setSlowPrevValues([]);
     doneRef.current = false;
     try {
       window.localStorage.removeItem(draftKey);
@@ -496,6 +626,15 @@ export default function CodeRunner({
             Editor, {LANGUAGE_LABEL[exercise.language] ?? exercise.language}
           </span>
           <span className="flex-1" />
+          {exercise.language === "javascript" && !slowActive ? (
+            <button
+              type="button"
+              onClick={startSlow}
+              className="min-h-11 rounded-lg border border-white/20 px-3 py-1.5 text-xs font-semibold text-white/85 transition-colors hover:bg-white/10"
+            >
+              Jalan Lambat
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={reset}
@@ -531,7 +670,10 @@ export default function CodeRunner({
           id={`editor-${lessonKey}`}
           ref={textareaRef}
           value={code}
-          onChange={(e) => setCode(e.target.value)}
+          onChange={(e) => {
+            if (slowActive) exitSlow();
+            setCode(e.target.value);
+          }}
           onSelect={detectAtCursor}
           onClick={detectAtCursor}
           onKeyUp={detectAtCursor}
@@ -542,6 +684,29 @@ export default function CodeRunner({
           placeholder="Tulis kodemu di sini"
         />
       </div>
+
+      {slowActive && exercise.language === "javascript" ? (
+        <SlowMotionPanel
+          stepIndex={slowStepIdx}
+          totalSteps={slowPlan?.steps.length ?? 0}
+          capped={slowPlan?.capped ?? false}
+          currentStep={
+            slowPlan &&
+            slowStepIdx >= 0 &&
+            slowStepIdx < slowPlan.steps.length
+              ? slowPlan.steps[slowStepIdx]
+              : null
+          }
+          finished={!!slowPlan && slowStepIdx >= slowPlan.steps.length}
+          vars={slowVars}
+          newValues={slowNewValues}
+          hasSteps={(slowPlan?.steps.length ?? 0) > 0}
+          onStep={stepSlow}
+          onRunAll={runAllSlow}
+          onRestart={restartSlow}
+          onClose={exitSlow}
+        />
+      ) : null}
 
       <TimeMachine
         snapshots={snapshots}
