@@ -1008,12 +1008,12 @@ export default function Workspace() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+      <header className="order-1 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
             Workspace
           </h1>
-          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">
+          <p className="mt-1.5 hidden max-w-2xl text-sm leading-relaxed text-ink-soft sm:block sm:text-base">
             Ruang kerja coding kamu. Editor, file, preview, dan terminal dalam
             satu tempat. Perubahan tersimpan otomatis.
           </p>
@@ -1058,23 +1058,29 @@ export default function Workspace() {
         </div>
       </header>
 
-      <TimeMachine
-        snapshots={snapshots}
-        onRestore={restoreToSnapshot}
-        onSaveCurrent={saveCurrentVersion}
-        scopeLabel="file berhasil dijalankan dari terminal (perintah run)"
-      />
+      <div className="order-3 lg:order-2">
+        <TimeMachine
+          snapshots={snapshots}
+          onRestore={restoreToSnapshot}
+          onSaveCurrent={saveCurrentVersion}
+          scopeLabel="file berhasil dijalankan dari terminal (perintah run)"
+        />
+      </div>
 
-      <SensorLab
-        onInsertExample={insertSensorExample}
-        postToPreview={postToPreview}
-        notice={sensorNotice}
-      />
+      <div className="order-4 lg:order-3">
+        <SensorLab
+          onInsertExample={insertSensorExample}
+          postToPreview={postToPreview}
+          notice={sensorNotice}
+        />
+      </div>
 
-      <GithubExport files={files} />
+      <div className="order-5 lg:order-4">
+        <GithubExport files={files} />
+      </div>
 
       {isDesktop ? (
-        <div className="flex h-[calc(100dvh-215px)] min-h-[560px] flex-col overflow-hidden rounded-card border border-line bg-surface">
+        <div className="order-5 flex h-[calc(100dvh-215px)] min-h-[560px] flex-col overflow-hidden rounded-card border border-line bg-surface">
           <div className="flex min-h-0 flex-1">
             <div
               className="h-full shrink-0 overflow-hidden border-r border-line"
@@ -1135,7 +1141,7 @@ export default function Workspace() {
           </div>
         </div>
       ) : (
-        <div>
+        <div className="order-2">
           <div
             className="mb-3 flex gap-1 rounded-xl border border-line bg-surface p-1"
             role="tablist"
