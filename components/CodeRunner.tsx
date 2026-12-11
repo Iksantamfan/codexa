@@ -3,6 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import type { LessonExercise } from "@/lib/curriculum";
 import { friendlyErrorRuntimeScript } from "@/lib/friendly-errors";
+import { highlightScript, keyToPath } from "@/lib/dom-visualizer";
+import type { DomNode, InspectorValue } from "@/lib/dom-visualizer";
+import DevToolsPanel from "./DevToolsPanel";
 import HintSteps from "./HintSteps";
 import SymbolToolbar from "./SymbolToolbar";
 
@@ -20,25 +23,57 @@ const LANGUAGE_LABEL: Record<string, string> = {
   javascript: "JavaScript",
 };
 
-function buildSrcDoc(code: string, language: string): string {
+/** Isi body halaman contoh untuk latihan CSS, dipakai preview dan pohon DOM. */
+const CSS_SAMPLE_BODY = `<h1>Judul contoh</h1><p>Ini paragraf contoh untuk melihat hasil CSS kamu.</p><a href="#">Contoh link</a>`;
+
+/** Sisipkan skrip sorot sebelum </body>, atau di akhir dokumen. */
+function injectHighlight(doc: string, path: number[]): string {
+  const script = `<script>${highlightScript(path)}</script>`;
+  if (/<\/body>/i.test(doc)) {
+    return doc.replace(/<\/body>/i, `${script}</body>`);
+  }
+  return doc + script;
+}
+
+type SrcDocOptions = {
+  highlightPath?: number[] | null;
+  inspectExpr?: string;
+};
+
+function buildSrcDoc(
+  code: string,
+  language: string,
+  opts: SrcDocOptions = {},
+): string {
+  const withHighlight = (doc: string) =>
+    opts.highlightPath && opts.highlightPath.length > 0
+      ? injectHighlight(doc, opts.highlightPath)
+      : doc;
+  const expr = opts.inspectExpr?.trim() ?? "";
   if (language === "css") {
-    return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33} ${code}</style></head><body><h1>Judul contoh</h1><p>Ini paragraf contoh untuk melihat hasil CSS kamu.</p><a href="#">Contoh link</a></body></html>`;
+    return withHighlight(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33} ${code}</style></head><body>${CSS_SAMPLE_BODY}</body></html>`);
   }
   if (language === "javascript") {
     const safe = code.replace(/<\/script/gi, "<\\/script");
+    const inspectEval = expr
+      ? `\ntry { var __codexaVal = eval(${JSON.stringify(expr)}); window.parent.postMessage({ source: 'codexa-runner', type: 'inspect', values: [{ kind: __kindOf(__codexaVal), text: __previewOf(__codexaVal) }] }, '*'); } catch (__codexaErr) { window.parent.postMessage({ source: 'codexa-runner', type: 'inspect', values: [{ kind: 'error', text: __codexaErr.message }] }, '*'); }`
+      : "";
     return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:ui-monospace,monospace;padding:16px;color:#221d33;background:#fff}pre{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}</style></head><body><pre id="out"></pre><script>
 ${friendlyErrorRuntimeScript()}
 const out = document.getElementById('out');
 function showErr(raw){ var f = window.__codexaFriendlyError ? window.__codexaFriendlyError(raw) : null; out.textContent += (f || ('Error: ' + raw)) + '\\n'; }
-['log','error','warn'].forEach(function(m){ const orig = console[m]; console[m] = function(){ const args = Array.prototype.slice.call(arguments).map(function(a){ try { return typeof a === 'object' ? JSON.stringify(a) : String(a); } catch(e){ return String(a); } }); out.textContent += args.join(' ') + '\\n'; if (orig) orig.apply(console, arguments); }; });
+function __kindOf(v){ if(v===null) return 'null'; if(Array.isArray(v)) return 'array'; return typeof v; }
+function __previewOf(v){ try { if(typeof v==='string') return v; if(typeof v==='object') return JSON.stringify(v); return String(v); } catch(e){ return String(v); } }
+function __postValues(list){ try { window.parent.postMessage({ source: 'codexa-runner', type: 'value', values: list }, '*'); } catch(e){} }
+['log','error','warn'].forEach(function(m){ const orig = console[m]; console[m] = function(){ const raw = Array.prototype.slice.call(arguments); const args = raw.map(function(a){ try { return typeof a === 'object' ? JSON.stringify(a) : String(a); } catch(e){ return String(a); } }); out.textContent += args.join(' ') + '\\n'; __postValues(raw.map(function(v){ return { kind: __kindOf(v), text: __previewOf(v) }; })); if (orig) orig.apply(console, arguments); }; });
 window.onerror = function(msg){ showErr(msg); };
 try {
-${safe}
+${safe}${inspectEval}
 } catch (e) { showErr(e.message); }
 </script></body></html>`;
   }
-  if (/<!doctype|<html/i.test(code)) return code;
-  return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33}</style></head><body>${code}</body></html>`;
+  if (/<!doctype|<html/i.test(code)) return withHighlight(code);
+  return withHighlight(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33}</style></head><body>${code}</body></html>`);
 }
 
 function renderedText(code: string, language: string): string {
@@ -71,6 +106,14 @@ export default function CodeRunner({
   const [checks, setChecks] = useState<CheckResult[] | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [restored, setRestored] = useState(false);
+  const [devOpen, setDevOpen] = useState(false);
+  const [devValues, setDevValues] = useState<InspectorValue[]>([]);
+  const [inspectResult, setInspectResult] = useState<InspectorValue | null>(
+    null,
+  );
+  const [inspectExpr, setInspectExpr] = useState("");
+  const [highlightPath, setHighlightPath] = useState<number[] | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const doneRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const pendingSelectionRef = useRef<number | null>(null);
@@ -115,6 +158,44 @@ export default function CodeRunner({
       pendingSelectionRef.current = null;
     }
   }, [code]);
+
+  // Tangkap nilai console dari iframe latihan (postMessage tetap bisa
+  // keluar dari iframe yang di-sandbox, hanya akses DOM yang diblokir).
+  useEffect(() => {
+    const handler = (event: MessageEvent) => {
+      const data = event.data as {
+        source?: string;
+        type?: string;
+        values?: InspectorValue[];
+      } | null;
+      if (!data || data.source !== "codexa-runner") return;
+      const values = Array.isArray(data.values) ? data.values : [];
+      if (data.type === "inspect") {
+        setInspectResult(values[0] ?? null);
+        return;
+      }
+      if (data.type === "value" && values.length > 0) {
+        setDevValues((prev) => [...prev, ...values].slice(-20));
+      }
+    };
+    window.addEventListener("message", handler);
+    return () => window.removeEventListener("message", handler);
+  }, []);
+
+  // Sorotan berubah: bangun ulang preview supaya skrip sorot ikut.
+  // Nilai lama dibersihkan karena iframe dimuat ulang dan mengirim
+  // ulang nilai-nilainya.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    if (srcDoc === null) return;
+    setDevValues([]);
+    setInspectResult(null);
+    setSrcDoc(
+      buildSrcDoc(code, exercise.language, { highlightPath, inspectExpr }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [highlightPath]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   // Toolbar simbol: sisip di posisi kursor textarea. execCommand menjaga
   // riwayat undo bawaan browser; kalau tidak tersedia, sisip manual
@@ -196,8 +277,12 @@ export default function CodeRunner({
           : text.includes(check.needle),
     }));
     setChecks(results);
-    setSrcDoc(buildSrcDoc(code, exercise.language));
+    setSrcDoc(
+      buildSrcDoc(code, exercise.language, { highlightPath, inspectExpr }),
+    );
     setLoaded(false);
+    setDevValues([]);
+    setInspectResult(null);
     const allPassed = results.length > 0 && results.every((r) => r.passed);
     doneRef.current = allPassed;
     try {
@@ -216,6 +301,10 @@ export default function CodeRunner({
     setCode(exercise.starterCode);
     setSrcDoc(null);
     setChecks(null);
+    setDevValues([]);
+    setInspectResult(null);
+    setHighlightPath(null);
+    setSelectedKey(null);
     doneRef.current = false;
     try {
       window.localStorage.removeItem(draftKey);
@@ -227,6 +316,23 @@ export default function CodeRunner({
   };
 
   const allPassed = checks !== null && checks.length > 0 && checks.every((c) => c.passed);
+
+  const treeHtml =
+    exercise.language === "html"
+      ? code
+      : exercise.language === "css"
+        ? CSS_SAMPLE_BODY
+        : null;
+
+  const selectNode = (node: DomNode) => {
+    setSelectedKey(node.key);
+    setHighlightPath(keyToPath(node.key));
+  };
+
+  const clearHighlight = () => {
+    setSelectedKey(null);
+    setHighlightPath(null);
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -296,6 +402,43 @@ export default function CodeRunner({
         )}
         {srcDoc !== null && !loaded ? (
           <p className="mt-2 text-xs text-muted">Memuat preview, sebentar.</p>
+        ) : null}
+      </div>
+
+      <div>
+        <button
+          type="button"
+          onClick={() => setDevOpen((v) => !v)}
+          aria-expanded={devOpen}
+          className="flex min-h-11 w-full items-center justify-between rounded-card border border-line bg-surface px-4 text-left text-sm font-semibold text-ink"
+        >
+          <span>DevTools Mini</span>
+          <span className="text-xs font-medium text-muted" aria-hidden="true">
+            {devOpen ? "Tutup" : "Visual dan Nilai"}
+          </span>
+        </button>
+        {devOpen ? (
+          <div className="mt-2">
+            <DevToolsPanel
+              treeHtml={treeHtml}
+              treeNote={
+                exercise.language === "javascript"
+                  ? "Visualizer DOM hanya untuk latihan HTML dan CSS. Untuk JavaScript, pakai tab Nilai."
+                  : undefined
+              }
+              selectedKey={selectedKey}
+              onSelectNode={selectNode}
+              onClearHighlight={clearHighlight}
+              values={devValues}
+              inspectResult={inspectResult}
+              inspectExpr={inspectExpr}
+              onInspectExprChange={setInspectExpr}
+              onInspectRun={() => {
+                if (exercise.language === "javascript") run();
+              }}
+              inspectSupported={exercise.language === "javascript"}
+            />
+          </div>
         ) : null}
       </div>
 

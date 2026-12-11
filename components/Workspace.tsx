@@ -2,9 +2,12 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CodeMirrorEditor from "./CodeMirrorEditor";
+import DevToolsPanel from "./DevToolsPanel";
 import FriendlyErrorText from "./FriendlyErrorText";
 import { Skeleton, WorkspaceSkeleton } from "./Skeleton";
 import WorkspaceTerminal from "./WorkspaceTerminal";
+import { keyToPath } from "@/lib/dom-visualizer";
+import type { DomNode, InspectorValue } from "@/lib/dom-visualizer";
 import {
   buildPreviewDoc,
   isValidFileName,
@@ -22,8 +25,8 @@ import {
   upsertRemoteFile,
 } from "@/lib/workspace-sync";
 
-type MobileView = "file" | "editor" | "preview" | "terminal";
-type BottomTab = "terminal" | "console";
+type MobileView = "file" | "editor" | "preview" | "terminal" | "visual";
+type BottomTab = "terminal" | "console" | "visual";
 type SaveState = "memuat" | "tersimpan" | "menyimpan" | "lokal";
 
 const LANG_DOT: Record<string, string> = {
@@ -45,6 +48,14 @@ export default function Workspace() {
   const [saveTime, setSaveTime] = useState<string>("");
   const [syncNote, setSyncNote] = useState<string>("");
   const [consoleLines, setConsoleLines] = useState<ConsoleLine[]>([]);
+  const [consoleValues, setConsoleValues] = useState<InspectorValue[]>([]);
+  const [inspectResult, setInspectResult] = useState<InspectorValue | null>(
+    null,
+  );
+  const [inspectExpr, setInspectExpr] = useState("");
+  const [inspectNonce, setInspectNonce] = useState(0);
+  const [highlightPath, setHighlightPath] = useState<number[] | null>(null);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [mobileView, setMobileView] = useState<MobileView>("editor");
   const [bottomTab, setBottomTab] = useState<BottomTab>("terminal");
   const [explorerWidth, setExplorerWidth] = useState(220);
@@ -154,23 +165,39 @@ export default function Workspace() {
   }, [files]);
 
   // Preview: bangun ulang 600ms setelah perubahan berhenti.
+  // inspectExpr sengaja bukan dep: mengetik ekspresi tidak boleh
+  // membangun ulang preview, hanya tombol "Lihat nilai" (inspectNonce).
   useEffect(() => {
     if (files === null) return;
     const timer = window.setTimeout(() => {
-      const { srcDoc, note } = buildPreviewDoc(files, activeFile);
+      const { srcDoc, note } = buildPreviewDoc(files, activeFile, {
+        highlightPath,
+        inspectExpr: inspectExpr.trim() ? inspectExpr : undefined,
+      });
       setPreviewDoc(srcDoc);
       setPreviewNote(note);
     }, 600);
     return () => window.clearTimeout(timer);
-  }, [files, activeFile, previewNonce]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [files, activeFile, previewNonce, highlightPath, inspectNonce]);
 
   // Tangkap console.log / error dari iframe preview.
   useEffect(() => {
     const handler = (event: MessageEvent) => {
       const data = event.data as
-        | { source?: string; type?: string; args?: string[] }
+        | {
+            source?: string;
+            type?: string;
+            args?: string[];
+            values?: InspectorValue[];
+          }
         | null;
       if (!data || data.source !== "codexa-preview") return;
+      const values = Array.isArray(data.values) ? data.values : [];
+      if (data.type === "inspect") {
+        setInspectResult(values[0] ?? null);
+        return;
+      }
       const kind: ConsoleLine["kind"] =
         data.type === "error"
           ? "error"
@@ -187,6 +214,9 @@ export default function Workspace() {
         ];
         return next.slice(-100);
       });
+      if (values.length > 0) {
+        setConsoleValues((prev) => [...prev, ...values].slice(-20));
+      }
     };
     window.addEventListener("message", handler);
     return () => window.removeEventListener("message", handler);
@@ -304,6 +334,10 @@ export default function Workspace() {
     setOpenIds(starters.map((f) => f.id));
     setActiveId(starters[0]?.id ?? null);
     setConsoleLines([]);
+    setConsoleValues([]);
+    setInspectResult(null);
+    setHighlightPath(null);
+    setSelectedKey(null);
     setConfirmReset(false);
   }, [files]);
 
@@ -671,6 +705,35 @@ export default function Workspace() {
     </div>
   );
 
+  const htmlFile =
+    files?.find((f) => f.name.toLowerCase() === "index.html") ??
+    files?.find((f) => f.language === "html") ??
+    null;
+
+  const devToolsPanel = (
+    <DevToolsPanel
+      treeHtml={htmlFile?.content ?? null}
+      treeNote="Buat file index.html untuk melihat pohon DOM di sini."
+      selectedKey={selectedKey}
+      onSelectNode={(node: DomNode) => {
+        setSelectedKey(node.key);
+        setHighlightPath(keyToPath(node.key));
+      }}
+      onClearHighlight={() => {
+        setSelectedKey(null);
+        setHighlightPath(null);
+      }}
+      values={consoleValues}
+      inspectResult={inspectResult}
+      inspectExpr={inspectExpr}
+      onInspectExprChange={setInspectExpr}
+      onInspectRun={() => {
+        if (inspectExpr.trim()) setInspectNonce((n) => n + 1);
+      }}
+      inspectSupported
+    />
+  );
+
   const bottomPane = (
     <div className="flex h-full flex-col overflow-hidden border-t border-line bg-[#211d33]">
       <div className="flex items-center gap-1 border-b border-white/10 px-2 py-1">
@@ -696,6 +759,17 @@ export default function Workspace() {
         >
           Console ({consoleLines.length})
         </button>
+        <button
+          type="button"
+          onClick={() => setBottomTab("visual")}
+          className={`min-h-9 rounded-md px-3 text-xs font-semibold ${
+            bottomTab === "visual"
+              ? "bg-white/10 text-white"
+              : "text-white/60 hover:text-white"
+          }`}
+        >
+          Visual
+        </button>
         <span className="ml-auto hidden px-2 text-[11px] text-white/50 sm:block">
           Terminal ini runtime JS browser, bukan shell OS.
         </span>
@@ -706,8 +780,12 @@ export default function Workspace() {
             files={files}
             activeFileName={activeFile?.name ?? null}
           />
-        ) : (
+        ) : bottomTab === "console" ? (
           consolePane
+        ) : (
+          <div className="h-full overflow-y-auto bg-surface p-3">
+            {devToolsPanel}
+          </div>
         )}
       </div>
     </div>
@@ -718,6 +796,7 @@ export default function Workspace() {
     { id: "editor", label: "Editor" },
     { id: "preview", label: "Preview" },
     { id: "terminal", label: "Terminal" },
+    { id: "visual", label: "Visual" },
   ];
 
   return (
@@ -864,8 +943,12 @@ export default function Workspace() {
               <div className="flex h-[60dvh] flex-col">{editorPane}</div>
             ) : mobileView === "preview" ? (
               <div className="h-[60dvh]">{previewPane}</div>
-            ) : (
+            ) : mobileView === "terminal" ? (
               <div className="h-[45dvh]">{bottomPane}</div>
+            ) : (
+              <div className="h-[60dvh] overflow-y-auto p-3">
+                {devToolsPanel}
+              </div>
             )}
           </div>
         </div>

@@ -5,6 +5,7 @@
  */
 
 import { friendlyErrorRuntimeScript } from "./friendly-errors";
+import { highlightScript } from "./dom-visualizer";
 
 export type WorkspaceLanguage = "html" | "css" | "javascript";
 
@@ -130,11 +131,27 @@ export function saveLocalFiles(files: WorkspaceFile[]): void {
 /** Skrip jembatan console: kirim console.log/error preview ke parent. */
 const CONSOLE_BRIDGE = `<script>
 (function () {
-  function send(type, args) {
+  function send(type, args, values) {
     try {
-      window.parent.postMessage({ source: "codexa-preview", type: type, args: args }, "*");
+      window.parent.postMessage({ source: "codexa-preview", type: type, args: args, values: values }, "*");
     } catch (e) {}
   }
+  function kindOf(v) {
+    if (v === null) return "null";
+    if (Array.isArray(v)) return "array";
+    return typeof v;
+  }
+  function previewOf(v) {
+    try {
+      if (typeof v === "string") return v;
+      if (typeof v === "object") return JSON.stringify(v);
+      return String(v);
+    } catch (e) {
+      return String(v);
+    }
+  }
+  window.__codexaKindOf = kindOf;
+  window.__codexaPreviewOf = previewOf;
   function fmt(v) {
     try {
       return typeof v === "object" ? JSON.stringify(v) : String(v);
@@ -145,8 +162,10 @@ const CONSOLE_BRIDGE = `<script>
   ["log", "info", "warn", "error"].forEach(function (m) {
     var orig = console[m];
     console[m] = function () {
-      var args = Array.prototype.slice.call(arguments).map(fmt);
-      send(m, args);
+      var raw = Array.prototype.slice.call(arguments);
+      var args = raw.map(fmt);
+      var values = raw.map(function (v) { return { kind: kindOf(v), text: previewOf(v) }; });
+      send(m, args, values);
       if (orig) orig.apply(console, arguments);
     };
   });
@@ -155,6 +174,34 @@ const CONSOLE_BRIDGE = `<script>
   });
 })();
 </script>`;
+
+/**
+ * Opsi preview untuk DevTools Mini.
+ * - highlightPath: jalur elemen yang disorot di preview (indeks anak
+ *   dari body), null kalau tidak ada sorotan.
+ * - inspectExpr: ekspresi JS yang nilainya ditampilkan di inspektor.
+ *   Dievaluasi di dalam scope yang sama dengan kode pengguna, jadi
+ *   bisa membaca variabel let/const yang dibuat di script.js.
+ */
+export type PreviewOptions = {
+  highlightPath?: number[] | null;
+  inspectExpr?: string;
+};
+
+/** Cuplikan eval ekspresi inspektor, disisipkan di dalam blok script. */
+function inspectSnippet(expr: string): string {
+  const safe = JSON.stringify(expr);
+  return `\ntry { var __codexaVal = eval(${safe}); window.parent.postMessage({ source: "codexa-preview", type: "inspect", values: [{ kind: window.__codexaKindOf(__codexaVal), text: window.__codexaPreviewOf(__codexaVal) }] }, "*"); } catch (__codexaErr) { window.parent.postMessage({ source: "codexa-preview", type: "inspect", values: [{ kind: "error", text: __codexaErr.message }] }, "*"); }`;
+}
+
+/** Sisipkan skrip sorot sebelum </body>, atau di akhir dokumen. */
+function injectHighlight(doc: string, path: number[]): string {
+  const script = `<script>${highlightScript(path)}</script>`;
+  if (/<\/body>/i.test(doc)) {
+    return doc.replace(/<\/body>/i, `${script}</body>`);
+  }
+  return doc + script;
+}
 
 export type ConsoleLine = {
   id: number;
@@ -171,16 +218,22 @@ export type ConsoleLine = {
 export function buildPreviewDoc(
   files: WorkspaceFile[],
   activeFile: WorkspaceFile | null,
+  opts: PreviewOptions = {},
 ): { srcDoc: string; note: string | null } {
   const byName = (name: string) =>
     files.find((f) => f.name.toLowerCase() === name);
   const htmlFile = byName("index.html") ?? files.find((f) => f.language === "html");
   const cssFile = byName("style.css");
   const jsFile = byName("script.js");
+  const withHighlight = (doc: string) =>
+    opts.highlightPath && opts.highlightPath.length > 0
+      ? injectHighlight(doc, opts.highlightPath)
+      : doc;
+  const expr = opts.inspectExpr?.trim() ?? "";
 
   if (!htmlFile && activeFile?.language === "css") {
     return {
-      srcDoc: `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33} ${activeFile.content}</style></head><body><h1>Judul contoh</h1><p>Ini paragraf contoh untuk melihat hasil CSS kamu.</p><a href="#">Contoh link</a></body></html>`,
+      srcDoc: withHighlight(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33} ${activeFile.content}</style></head><body><h1>Judul contoh</h1><p>Ini paragraf contoh untuk melihat hasil CSS kamu.</p><a href="#">Contoh link</a></body></html>`),
       note: "Preview memakai halaman contoh karena belum ada index.html.",
     };
   }
@@ -188,13 +241,13 @@ export function buildPreviewDoc(
   if (!htmlFile && activeFile?.language === "javascript") {
     const safe = activeFile.content.replace(/<\/script/gi, "<\\/script");
     return {
-      srcDoc: `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:ui-monospace,monospace;padding:16px;color:#221d33;background:#fff}pre{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}</style></head><body><pre id="out">Jalankan file ini dari terminal (perintah run) untuk melihat output di sini.</pre>${CONSOLE_BRIDGE}<script>
+      srcDoc: withHighlight(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:ui-monospace,monospace;padding:16px;color:#221d33;background:#fff}pre{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}</style></head><body><pre id="out">Jalankan file ini dari terminal (perintah run) untuk melihat output di sini.</pre>${CONSOLE_BRIDGE}<script>
 ${friendlyErrorRuntimeScript()}
 </script><script>
 try {
-${safe}
+${safe}${expr ? inspectSnippet(expr) : ""}
 } catch (e) { var f = window.__codexaFriendlyError ? window.__codexaFriendlyError(e.message) : null; document.getElementById("out").textContent = f || ("Error: " + e.message); }
-</script></body></html>`,
+</script></body></html>`),
       note: "Preview menjalankan file JavaScript aktif. Output console tampil di bawah.",
     };
   }
@@ -219,7 +272,7 @@ ${safe}
   }
   const script = `<script>
 try {
-${js}
+${js}${expr ? inspectSnippet(expr) : ""}
 } catch (e) { console.error(e.message); }
 </script>`;
   if (/<\/body>/i.test(doc)) {
@@ -230,5 +283,5 @@ ${js}
   if (!/^<!doctype/i.test(doc.trim())) {
     doc = `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"></head><body>${doc}</body></html>`;
   }
-  return { srcDoc: doc, note: null };
+  return { srcDoc: withHighlight(doc), note: null };
 }
