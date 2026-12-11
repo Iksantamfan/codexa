@@ -94,7 +94,7 @@ export function SectionTitle({
   return (
     <div className="mb-4 flex items-start justify-between gap-4">
       <div>
-        <h2 className="text-lg font-bold tracking-tight text-ink">{title}</h2>
+        <h2 className="text-xl font-extrabold tracking-tight text-ink">{title}</h2>
         {subtitle ? <p className="mt-0.5 text-sm text-muted">{subtitle}</p> : null}
       </div>
       {action}
@@ -131,7 +131,7 @@ export function Card({
 }) {
   return (
     <div
-      className={`sheen rounded-card border border-line ${className}`}
+      className={`sheen rounded-card ${className}`}
     >
       {children}
     </div>

@@ -402,7 +402,7 @@ export default function GithubExport({ files }: { files: WorkspaceFile[] }) {
               type="checkbox"
               checked={createIfMissing}
               onChange={(e) => setCreateIfMissing(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 accent-[#6d28d9]"
+              className="mt-0.5 h-4 w-4 shrink-0 accent-[#0091ff]"
             />
             <span>
               Buat repo baru kalau belum ada. Repo dibuat publik atas nama akun

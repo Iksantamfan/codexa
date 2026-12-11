@@ -34,7 +34,7 @@ export default async function BugCasePage({
         >
           Kembali ke Detektif Bug
         </Link>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
           {bugCase.title}
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">

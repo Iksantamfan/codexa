@@ -1,18 +1,20 @@
 @import "tailwindcss";
 
 @theme {
-  --color-paper: #f6f5fc;
+  --color-paper: #dceef8;
   --color-surface: #ffffff;
-  --color-surface-soft: #efedf9;
-  --color-ink: #221d33;
-  --color-ink-soft: #5b556e;
-  --color-muted: #6b6580;
-  --color-line: #e6e3f2;
-  --color-line-strong: #d5d0e8;
-  --color-accent: #6d28d9;
-  --color-accent-strong: #5b21b6;
-  --color-accent-soft: #ede9fe;
-  --color-accent-ink: #4c1d95;
+  --color-surface-soft: #eef4f9;
+  --color-ink: #111111;
+  --color-ink-soft: #3f3f46;
+  --color-muted: #71717a;
+  --color-line: #e4e9ef;
+  --color-line-strong: #cfd8e2;
+  --color-accent: #0091ff;
+  --color-accent-strong: #0078d4;
+  --color-accent-soft: #e2f1ff;
+  --color-accent-ink: #0063b8;
+  --color-label: #0e8a7b;
+  --color-tab-active: #eadfd2;
   --color-chip-html: #f97316;
   --color-chip-css: #3b82f6;
   --color-chip-js: #eab308;
@@ -22,23 +24,23 @@
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 
-  --shadow-card: 0 1px 2px rgb(34 29 51 / 0.04);
-  --shadow-lift: 0 2px 6px rgb(34 29 51 / 0.06), 0 16px 40px rgb(34 29 51 / 0.08);
+  --shadow-card: 0 1px 2px rgb(15 23 42 / 0.05), 0 8px 24px rgb(15 23 42 / 0.06);
+  --shadow-lift: 0 2px 6px rgb(15 23 42 / 0.06), 0 20px 48px rgb(15 23 42 / 0.10);
 
-  --radius-card: 1rem;
+  --radius-card: 1.5rem;
 }
 
 @layer components {
   /* Satu-satunya permukaan kaca: tab bar mobile yang melayang di atas konten.
      Alasan: mengambang, jadi translusensi menunjukkan konteks di bawahnya (R-10). */
   .tabbar-glass {
-    background: rgb(255 255 255 / 0.82);
-    -webkit-backdrop-filter: blur(16px) saturate(1.4);
-    backdrop-filter: blur(16px) saturate(1.4);
+    background: rgb(255 255 255 / 0.86);
+    -webkit-backdrop-filter: blur(20px) saturate(1.4);
+    backdrop-filter: blur(20px) saturate(1.4);
     border: 1px solid rgb(255 255 255 / 0.7);
     box-shadow:
-      0 2px 6px rgb(34 29 51 / 0.06),
-      0 12px 32px rgb(34 29 51 / 0.08),
+      0 2px 6px rgb(15 23 42 / 0.06),
+      0 12px 32px rgb(15 23 42 / 0.10),
       inset 0 1px 0 rgb(255 255 255 / 0.85);
   }
 
@@ -48,21 +50,22 @@
      yang disebar. Teks tidak terpengaruh karena kilau hanya di 40% atas
      dan sangat tipis. */
   .sheen {
-    background-color: #fbfafd;
+    background-color: #ffffff;
     background-image: linear-gradient(180deg, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0) 42%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 1),
-      0 1px 2px rgb(34 29 51 / 0.04);
+      0 1px 2px rgb(15 23 42 / 0.05),
+      0 8px 24px rgb(15 23 42 / 0.06);
   }
 
   /* Kilau yang sedikit lebih kuat, hanya untuk hero (satu titik fokus layar). */
   .sheen-strong {
-    background-color: #f7f4ff;
+    background-color: #ffffff;
     background-image: linear-gradient(180deg, rgb(255 255 255 / 0.95), rgb(255 255 255 / 0) 55%);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 1),
-      0 2px 6px rgb(34 29 51 / 0.06),
-      0 16px 40px rgb(34 29 51 / 0.08);
+      0 2px 6px rgb(15 23 42 / 0.06),
+      0 20px 48px rgb(15 23 42 / 0.10);
   }
 
   /* Kilau di permukaan gelap (jendela kode): highlight atas yang sama. */
@@ -88,7 +91,9 @@ html {
 }
 
 body {
-  background: var(--color-paper);
+  background-color: #cfe8f7;
+  background-image: linear-gradient(180deg, #a9d5ef 0%, #cfe8f7 28%, #f6e9dc 68%, #fbe4cf 100%);
+  background-attachment: fixed;
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;

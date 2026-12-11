@@ -44,7 +44,7 @@ export default function InstallBanner() {
     >
       <div className="flex items-start gap-3">
         <span
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-accent font-mono text-sm font-bold text-white"
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent font-mono text-sm font-bold text-white"
           aria-hidden="true"
         >
           {"</>"}

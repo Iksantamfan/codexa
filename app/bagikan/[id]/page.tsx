@@ -88,7 +88,7 @@ export default async function SharePage({
               <Badge key={skill}>{skill}</Badge>
             ))}
           </div>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
             {project.title}
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">

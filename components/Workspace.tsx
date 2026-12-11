@@ -563,7 +563,7 @@ export default function Workspace() {
     return (
       <div className="flex flex-col gap-6">
         <header>
-          <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
             Workspace
           </h1>
           <Skeleton className="mt-1.5 h-5 w-56 max-w-full" />
@@ -1010,7 +1010,7 @@ export default function Workspace() {
     <div className="flex flex-col gap-4">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
             Workspace
           </h1>
           <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">

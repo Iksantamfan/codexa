@@ -216,7 +216,7 @@ export default function DashboardContent({ userName }: { userName: string }) {
     <div className="flex flex-col gap-6">
       <header>
         <p className="text-sm text-muted">{now ? todayLabel(now) : " "}</p>
-        <h1 className="mt-1 max-w-xl text-3xl font-extrabold leading-[1.1] tracking-tight text-ink sm:text-4xl lg:text-[2.75rem]">
+        <h1 className="mt-1 max-w-xl text-4xl font-extrabold leading-[1.05] tracking-tight text-ink sm:text-5xl lg:text-[3.25rem]">
           Selamat datang kembali, {userName}
         </h1>
         {loaded ? (
@@ -247,7 +247,7 @@ export default function DashboardContent({ userName }: { userName: string }) {
       <Card className="sheen-strong p-5 sm:p-6">
         <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-muted">Jalur belajar kamu</p>
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-label">Jalur belajar kamu</p>
             <h2 className="mt-2 text-xl font-bold leading-snug tracking-tight text-ink sm:text-2xl">
               {currentPath.title}
             </h2>
@@ -283,7 +283,7 @@ export default function DashboardContent({ userName }: { userName: string }) {
               ) : nextDetail ? (
                 <Link
                   href={`/learn/${nextDetail.path.id}/${nextDetail.lesson.id}`}
-                  className="inline-flex items-center gap-2 rounded-[10px] bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
+                  className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
                 >
                   <span aria-hidden="true">▶</span>
                   Lanjutkan Belajar
@@ -291,7 +291,7 @@ export default function DashboardContent({ userName }: { userName: string }) {
               ) : (
                 <Link
                   href="/projects"
-                  className="inline-flex items-center gap-2 rounded-[10px] bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
+                  className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
                 >
                   Lihat Proyek Terpandu
                 </Link>
@@ -417,7 +417,7 @@ export default function DashboardContent({ userName }: { userName: string }) {
                   </div>
                   <Link
                     href={`/learn/${nextDetail.path.id}/${nextDetail.lesson.id}`}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-[10px] bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                   >
                     <span aria-hidden="true">▶</span>
                     Lanjutkan Pelajaran
@@ -433,7 +433,7 @@ export default function DashboardContent({ userName }: { userName: string }) {
                 </p>
                 <Link
                   href="/projects"
-                  className="mt-4 inline-flex items-center gap-2 rounded-[10px] bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
+                  className="mt-4 inline-flex items-center gap-2 rounded-full bg-ink px-5 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-90"
                 >
                   Lihat Proyek Terpandu
                 </Link>
@@ -636,7 +636,7 @@ export default function DashboardContent({ userName }: { userName: string }) {
                       type="button"
                       onClick={() => setDailyGoal(n)}
                       aria-pressed={dailyEval.todayGoal === n}
-                      className={`min-h-10 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
+                      className={`min-h-10 rounded-full px-3.5 text-sm font-semibold transition-colors ${
                         dailyEval.todayGoal === n
                           ? "bg-accent text-white"
                           : "border border-line bg-surface text-ink hover:border-line-strong"

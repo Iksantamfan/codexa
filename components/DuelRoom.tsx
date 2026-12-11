@@ -216,7 +216,7 @@ export default function DuelRoom({ code }: { code: string }) {
           >
             Kembali ke Duel Kode
           </Link>
-          <h1 className="mt-2 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
             Duel tidak ditemukan
           </h1>
         </div>
@@ -238,7 +238,7 @@ export default function DuelRoom({ code }: { code: string }) {
   if (!user) {
     return (
       <div className="flex flex-col gap-6">
-        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+        <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
           Masuk dulu untuk duel
         </h1>
         <EmptyState
@@ -259,7 +259,7 @@ export default function DuelRoom({ code }: { code: string }) {
   if (!challenge) {
     return (
       <div className="flex flex-col gap-6">
-        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+        <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
           Soal duel tidak ditemukan
         </h1>
         <EmptyState
@@ -285,7 +285,7 @@ export default function DuelRoom({ code }: { code: string }) {
           Kembali ke Duel Kode
         </Link>
         <div className="mt-2 flex flex-wrap items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+          <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
             Duel Kode
           </h1>
           <Badge tone="accent">Kode {duel.code}</Badge>

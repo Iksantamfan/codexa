@@ -132,7 +132,7 @@ export default function CssValueSlider({
           value={shown}
           aria-label={`Atur ${token.property}`}
           onChange={(e) => applyNum(Number(e.target.value))}
-          className="h-11 min-w-0 flex-1 accent-[#6d28d9]"
+          className="h-11 min-w-0 flex-1 accent-[#0091ff]"
         />
         <button
           type="button"

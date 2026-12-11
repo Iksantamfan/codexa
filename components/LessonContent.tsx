@@ -140,7 +140,7 @@ export default function LessonContent({
           <Badge>{lesson.minutes} menit</Badge>
           {done ? <Badge tone="accent">Selesai</Badge> : null}
         </div>
-        <h1 className="mt-3 text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+        <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
           {lesson.title}
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">

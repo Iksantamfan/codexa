@@ -60,7 +60,7 @@ export default function DictionaryContent() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+        <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
           Kamus Sintaks
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">
@@ -130,7 +130,7 @@ export default function DictionaryContent() {
               setQuery("");
               setCategory("semua");
             }}
-            className="min-h-11 rounded-[10px] bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-strong"
+            className="min-h-11 rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-strong"
           >
             Lihat semua entri
           </button>
@@ -159,7 +159,7 @@ export default function DictionaryContent() {
                     <button
                       type="button"
                       onClick={() => onCopy(entry.id, entry.example)}
-                      className="inline-flex min-h-11 items-center rounded-[10px] bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
+                      className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
                     >
                       {copiedId === entry.id ? "Disalin" : "Salin contoh"}
                     </button>

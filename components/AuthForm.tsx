@@ -104,7 +104,7 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       </div>
 
       <div className="sheen rounded-card border border-line p-6 sm:p-8">
-        <h1 className="text-xl font-bold tracking-tight text-ink">
+        <h1 className="text-3xl font-extrabold tracking-tight text-ink">
           {isRegister ? "Buat akun" : "Masuk ke Codexa"}
         </h1>
         <p className="mt-1 text-sm text-muted">

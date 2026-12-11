@@ -194,7 +194,7 @@ function NavList() {
 function Logo() {
   return (
     <Link href="/" className="flex items-center gap-2.5">
-      <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-accent font-mono text-base font-bold text-white">
+      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent font-mono text-base font-bold text-white">
         {"</>"}
       </span>
       <span className="leading-none">
@@ -302,7 +302,7 @@ function SearchBar() {
 
   return (
     <form onSubmit={handleSubmit} role="search" className="w-full max-w-md">
-      <label className="flex items-center gap-2 rounded-[10px] border border-line bg-surface px-4 py-2.5 transition-colors focus-within:border-accent">
+      <label className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2.5 transition-colors focus-within:border-accent">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4 shrink-0 text-muted" aria-hidden="true">
           <circle cx="11" cy="11" r="7" />
           <path strokeLinecap="round" d="m20 20-3.5-3.5" />
@@ -353,7 +353,7 @@ export default function AppShell({
       </aside>
 
       {/* Header mobile */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-paper px-4 py-3 lg:hidden">
+      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-white/60 bg-paper/80 px-4 py-3 backdrop-blur-xl lg:hidden">
         <Logo />
         <Avatar name={user.name} />
       </header>
@@ -362,7 +362,7 @@ export default function AppShell({
         className={`lg:pb-0 lg:pl-64 ${oneHand.enabled ? "pb-48" : "pb-28"}`}
       >
         {/* Top bar desktop */}
-        <div className="sticky top-0 z-30 hidden items-center justify-between gap-4 border-b border-line bg-paper px-8 py-3.5 lg:flex">
+        <div className="sticky top-0 z-30 hidden items-center justify-between gap-4 border-b border-white/60 bg-paper/80 px-8 py-3.5 backdrop-blur-xl lg:flex">
           <SearchBar />
           <Avatar name={user.name} />
         </div>
@@ -374,7 +374,7 @@ export default function AppShell({
       {/* Bottom tab bar mobile: satu-satunya permukaan kaca di aplikasi */}
       <nav
         aria-label="Navigasi utama"
-        className="tabbar-glass fixed inset-x-4 bottom-4 z-40 flex items-stretch justify-between rounded-[20px] px-2 py-2 lg:hidden"
+        className="tabbar-glass fixed inset-x-4 bottom-4 z-40 flex items-stretch justify-between rounded-[28px] px-2 py-2 lg:hidden"
         style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom, 0px))" }}
       >
         {TABS.map((item) => {
@@ -384,8 +384,8 @@ export default function AppShell({
               key={item.href}
               href={item.href}
               aria-current={active ? "page" : undefined}
-              className={`flex flex-1 flex-col items-center gap-1 rounded-2xl px-1 py-2 text-[11px] transition-colors ${
-                active ? "bg-accent-soft font-semibold text-accent-ink" : "font-medium text-muted hover:text-ink"
+              className={`flex flex-1 flex-col items-center gap-1 rounded-full px-1 py-2 text-[11px] transition-colors ${
+                active ? "bg-tab-active font-semibold text-ink" : "font-medium text-muted hover:text-ink"
               }`}
             >
               <Icon name={item.icon} className="h-5 w-5" />

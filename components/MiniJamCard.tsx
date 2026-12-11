@@ -94,7 +94,7 @@ export default function MiniJamCard({
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <Link
             href={href}
-            className="inline-flex min-h-11 items-center justify-center rounded-[10px] bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
           >
             Mulai Mini-Jam
           </Link>
@@ -133,7 +133,7 @@ export default function MiniJamCard({
       <div className="mt-4">
         <Link
           href={href}
-          className="inline-flex min-h-11 items-center justify-center rounded-[10px] bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
+          className="inline-flex min-h-11 items-center justify-center rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
         >
           Mulai Mini-Jam
         </Link>

@@ -49,7 +49,7 @@ export default function LearnContent({ q = "" }: { q?: string }) {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+        <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
           {query ? `Hasil untuk "${q.trim()}"` : "Learn"}
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">
@@ -123,7 +123,7 @@ export default function LearnContent({ q = "" }: { q?: string }) {
         >
           <Link
             href="/learn"
-            className="rounded-[10px] bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-strong"
+            className="rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-white hover:bg-accent-strong"
           >
             Lihat semua jalur
           </Link>

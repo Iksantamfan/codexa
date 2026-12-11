@@ -65,7 +65,7 @@ export default function CompareControls({
           value={opacity}
           aria-label="Atur transparansi lapisan contoh"
           onChange={(e) => onOpacityChange(Number(e.target.value))}
-          className="h-11 min-w-0 flex-1 accent-[#6d28d9]"
+          className="h-11 min-w-0 flex-1 accent-[#0091ff]"
         />
         <button
           type="button"

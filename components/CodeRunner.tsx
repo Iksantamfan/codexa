@@ -1007,7 +1007,7 @@ export default function CodeRunner({
                   style={{
                     opacity: opacity / 100,
                     ...offsetToStyle(offset),
-                    boxShadow: "inset 0 0 0 2px #6d28d9",
+                    boxShadow: "inset 0 0 0 2px #0091ff",
                   }}
                 />
                 <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-white">

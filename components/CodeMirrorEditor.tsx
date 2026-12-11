@@ -234,7 +234,7 @@ export default function CodeMirrorEditor({
             ".cm-scroller": { fontFamily: "var(--font-mono)", overflow: "auto" },
             ".cm-content": { padding: "12px 0" },
             ".cm-gutters": { backgroundColor: "transparent", borderRight: "1px solid rgb(255 255 255 / 0.08)" },
-            ".cm-tag-pair": { backgroundColor: "rgb(109 40 217 / 0.30)", boxShadow: "inset 0 -2px 0 #6d28d9" },
+            ".cm-tag-pair": { backgroundColor: "rgb(0 145 255 / 0.30)", boxShadow: "inset 0 -2px 0 #0091ff" },
           }),
         ],
       });

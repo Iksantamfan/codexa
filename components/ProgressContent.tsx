@@ -54,7 +54,7 @@ export default function ProgressContent() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+        <h1 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
           Progress
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">
