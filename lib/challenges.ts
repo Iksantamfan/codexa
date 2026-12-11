@@ -7,6 +7,8 @@
  * Tidak ada sukses palsu: lolos hanya kalau semua test lolos.
  */
 
+import { getMiniJamChallenge } from "./mini-jam";
+
 export type ChallengeLevel = "pemula" | "menengah" | "lanjut";
 
 export type ChallengeLanguage = "html" | "css" | "javascript";
@@ -294,7 +296,9 @@ export const CHALLENGES: Challenge[] = [
 ];
 
 export function getChallenge(id: string): Challenge | undefined {
-  return CHALLENGES.find((c) => c.id === id);
+  return (
+    CHALLENGES.find((c) => c.id === id) ?? getMiniJamChallenge(id)
+  );
 }
 
 export function challengesByLevel(level: ChallengeLevel): Challenge[] {
