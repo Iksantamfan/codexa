@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import AppShell from "@/components/AppShell";
 import { GUEST_LESSON_HEADER } from "@/lib/guest";
+import { KAMUS_HEADER } from "@/lib/dictionary";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/server";
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
@@ -20,13 +21,14 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   } = await supabase.auth.getUser();
 
   // Tamu hanya boleh sampai sini bila proxy menandai permintaan ini
-  // sebagai pelajaran pertama. Proxy tetap jadi gerbangnya: semua rute
-  // lain sudah diarahkan ke /login sebelum layout ini berjalan, jadi
-  // header ini tidak bisa dipakai untuk membuka rute lain.
+  // sebagai pelajaran pertama atau kamus. Proxy tetap jadi gerbangnya:
+  // semua rute lain sudah diarahkan ke /login sebelum layout ini
+  // berjalan, jadi header ini tidak bisa dipakai untuk membuka rute lain.
   const headerList = await headers();
   const isGuestLesson = headerList.get(GUEST_LESSON_HEADER) === "1";
+  const isKamus = headerList.get(KAMUS_HEADER) === "1";
 
-  if (!user && !isGuestLesson) {
+  if (!user && !isGuestLesson && !isKamus) {
     redirect("/login");
   }
 

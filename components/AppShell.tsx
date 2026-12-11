@@ -16,6 +16,7 @@ const NAV_GROUPS = [
       { href: "/", label: "Home", icon: "home" },
       { href: "/learn", label: "Learn", icon: "book" },
       { href: "/workspace", label: "Workspace", icon: "code" },
+      { href: "/kamus", label: "Kamus", icon: "dictionary" },
     ],
   },
   {
@@ -54,6 +55,14 @@ function Icon({ name, className }: { name: string; className?: string }) {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
           <path strokeLinecap="round" strokeLinejoin="round" d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
           <path strokeLinecap="round" strokeLinejoin="round" d="M4 20.5V5.5M20 18v3H6.5" />
+        </svg>
+      );
+    case "dictionary":
+      return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+          <path strokeLinecap="round" strokeLinejoin="round" d="M4 20.5V5.5M20 18v3H6.5" />
+          <path strokeLinecap="round" d="M9 8h6M9 11.5h6" />
         </svg>
       );
     case "code":

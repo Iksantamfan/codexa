@@ -126,6 +126,16 @@ function FolderIcon({ className }: { className?: string }) {
   );
 }
 
+function BookIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={className ?? "h-5 w-5"} aria-hidden="true">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 20.5V5.5M20 18v3H6.5" />
+      <path strokeLinecap="round" d="M9 8h6M9 11.5h6" />
+    </svg>
+  );
+}
+
 function StarterCodeWindow({ path }: { path: Path }) {
   return (
     <div
@@ -710,6 +720,19 @@ export default function DashboardContent({ userName }: { userName: string }) {
                       <span className="block text-sm font-semibold text-ink">Projects</span>
                       <span className="block truncate text-xs text-muted">
                         {PROJECTS.length} proyek terpandu
+                      </span>
+                    </span>
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/kamus" className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-surface-soft">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent-ink">
+                      <BookIcon />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-semibold text-ink">Kamus Sintaks</span>
+                      <span className="block truncate text-xs text-muted">
+                        51 sintaks HTML, CSS, dan JavaScript
                       </span>
                     </span>
                   </Link>

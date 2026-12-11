@@ -5,6 +5,7 @@ import {
   GUEST_LESSON_HEADER,
   isGuestLessonPath,
 } from "@/lib/guest";
+import { isKamusPath, KAMUS_HEADER } from "@/lib/dictionary";
 import { isSharePath } from "@/lib/share";
 
 const SUPABASE_CONFIGURED = Boolean(
@@ -23,11 +24,13 @@ const PUBLIC_PATHS = [
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
   const isGuestLesson = isGuestLessonPath(pathname);
-  // Teruskan penanda ke layout supaya halaman pelajaran tamu boleh
-  // dirender tanpa sesi. Penanda ini bukan gerbang keamanan: proxy di
-  // bawah tetap memeriksa sesi dan mengarahkan semua rute lain ke /login.
+  const isKamus = isKamusPath(pathname);
+  // Teruskan penanda ke layout supaya halaman pelajaran tamu dan kamus
+  // boleh dirender tanpa sesi. Penanda ini bukan gerbang keamanan: proxy
+  // di bawah tetap memeriksa sesi dan mengarahkan semua rute lain ke /login.
   const requestHeaders = new Headers(request.headers);
   if (isGuestLesson) requestHeaders.set(GUEST_LESSON_HEADER, "1");
+  if (isKamus) requestHeaders.set(KAMUS_HEADER, "1");
   const response = NextResponse.next({ request: { headers: requestHeaders } });
 
   if (!SUPABASE_CONFIGURED) {
@@ -59,6 +62,7 @@ export async function proxy(request: NextRequest) {
     PUBLIC_PATHS.some(
       (p) => pathname === p || pathname.startsWith(`${p}/`),
     ) || isGuestLesson
+    || isKamus
     || isSharePath(pathname);
 
   if (!user && !isPublic) {

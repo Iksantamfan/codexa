@@ -49,6 +49,28 @@ export default function LearnContent({ q = "" }: { q?: string }) {
         </p>
       </header>
 
+      <Link href="/kamus" className="block">
+        <Card className="overflow-hidden transition-colors hover:bg-surface-soft">
+          <div className="flex items-center gap-4 px-5 py-4 sm:px-6">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft font-mono text-sm font-bold text-accent-ink">
+              {"A-Z"}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-ink">
+                Kamus Sintaks
+              </span>
+              <span className="block truncate text-xs text-muted">
+                Lupa sintaks? Cari penjelasan singkat, contoh kode, dan
+                preview hasilnya di sini.
+              </span>
+            </span>
+            <span className="shrink-0 text-sm font-semibold text-accent-ink">
+              Buka
+            </span>
+          </div>
+        </Card>
+      </Link>
+
       {query && totalMatches === 0 ? (
         <EmptyState
           title="Tidak ada pelajaran yang cocok"
