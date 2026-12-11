@@ -1,10 +1,19 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { LessonExercise } from "@/lib/curriculum";
+import type { LessonExample, LessonExercise } from "@/lib/curriculum";
 import { friendlyErrorRuntimeScript } from "@/lib/friendly-errors";
 import { highlightScript, keyToPath } from "@/lib/dom-visualizer";
 import type { DomNode, InspectorValue } from "@/lib/dom-visualizer";
+import {
+  COMPARE_DEFAULT_OPACITY,
+  buildTargetSrcDoc,
+  hasCompareTarget,
+  moveOffset,
+  offsetToStyle,
+} from "@/lib/compare-target";
+import type { CompareOffset } from "@/lib/compare-target";
+import CompareControls from "./CompareControls";
 import { detectCssValueAt } from "@/lib/css-values";
 import type { CssValueToken } from "@/lib/css-values";
 import CssValueSlider from "./CssValueSlider";
@@ -97,10 +106,12 @@ export default function CodeRunner({
   exercise,
   lessonKey,
   onExerciseDone,
+  example,
 }: {
   exercise: LessonExercise;
   lessonKey: string;
   onExerciseDone?: (allPassed: boolean) => void;
+  example?: LessonExample;
 }) {
   const draftKey = `codexa-draft-${lessonKey}`;
   const doneKey = `codexa-exercise-done-${lessonKey}`;
@@ -120,6 +131,9 @@ export default function CodeRunner({
   const [cssValue, setCssValue] = useState<CssValueToken | null>(null);
   const cssValueRef = useRef<CssValueToken | null>(null);
   const dismissedRangeRef = useRef<{ from: number; to: number } | null>(null);
+  const [compareOn, setCompareOn] = useState(false);
+  const [opacity, setOpacity] = useState(COMPARE_DEFAULT_OPACITY);
+  const [offset, setOffset] = useState<CompareOffset>({ x: 0, y: 0 });
   const doneRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const pendingSelectionRef = useRef<number | null>(null);
@@ -383,6 +397,9 @@ export default function CodeRunner({
     cssValueRef.current = null;
     dismissedRangeRef.current = null;
     setCssValue(null);
+    setCompareOn(false);
+    setOpacity(COMPARE_DEFAULT_OPACITY);
+    setOffset({ x: 0, y: 0 });
     doneRef.current = false;
     try {
       window.localStorage.removeItem(draftKey);
@@ -394,6 +411,18 @@ export default function CodeRunner({
   };
 
   const allPassed = checks !== null && checks.length > 0 && checks.every((c) => c.passed);
+
+  // Overlay Bandingkan Target: tampilan contoh dari pelajaran yang sama,
+  // hanya untuk latihan visual (HTML/CSS) yang punya contoh sejenis.
+  const targetAvailable = hasCompareTarget(exercise.language, example);
+  const targetSrcDoc =
+    targetAvailable && example
+      ? buildTargetSrcDoc(
+          example.code,
+          exercise.language as "html" | "css",
+          CSS_SAMPLE_BODY,
+        )
+      : null;
 
   const treeHtml =
     exercise.language === "html"
@@ -474,20 +503,65 @@ export default function CodeRunner({
       <HintSteps hints={exercise.hints} />
 
       <div>
-        <p className="text-xs font-semibold text-muted">Preview</p>
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-xs font-semibold text-muted">Preview</p>
+          <span className="flex-1" />
+          {targetAvailable && srcDoc !== null ? (
+            <button
+              type="button"
+              onClick={() => setCompareOn((v) => !v)}
+              aria-expanded={compareOn}
+              className="min-h-11 rounded-lg border border-line bg-surface px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-line-strong"
+            >
+              {compareOn ? "Tutup banding" : "Bandingkan"}
+            </button>
+          ) : null}
+        </div>
         {srcDoc === null ? (
           <p className="mt-2 rounded-card border border-dashed border-line-strong bg-surface px-4 py-6 text-center text-sm text-muted">
             Tekan Jalankan untuk melihat hasil kodemu di sini.
           </p>
         ) : (
-          <iframe
-            title="Preview hasil kode"
-            sandbox="allow-scripts"
-            srcDoc={srcDoc}
-            onLoad={() => setLoaded(true)}
-            className="mt-2 h-56 w-full rounded-card border border-line bg-white"
-          />
+          <div className="relative mt-2">
+            <iframe
+              title="Preview hasil kode"
+              sandbox="allow-scripts"
+              srcDoc={srcDoc}
+              onLoad={() => setLoaded(true)}
+              className="h-56 w-full rounded-card border border-line bg-white"
+            />
+            {compareOn && targetSrcDoc ? (
+              <>
+                <iframe
+                  title="Tampilan contoh dari pelajaran"
+                  aria-hidden="true"
+                  tabIndex={-1}
+                  sandbox="allow-scripts"
+                  srcDoc={targetSrcDoc}
+                  className="pointer-events-none absolute inset-0 h-full w-full rounded-card border-0 bg-white"
+                  style={{
+                    opacity: opacity / 100,
+                    ...offsetToStyle(offset),
+                    boxShadow: "inset 0 0 0 2px #6d28d9",
+                  }}
+                />
+                <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-accent px-2.5 py-1 text-[11px] font-semibold text-white">
+                  Contoh pelajaran
+                </span>
+              </>
+            ) : null}
+          </div>
         )}
+        {compareOn && targetSrcDoc ? (
+          <CompareControls
+            opacity={opacity}
+            offset={offset}
+            onOpacityChange={setOpacity}
+            onMove={(dx, dy) => setOffset((prev) => moveOffset(prev, dx, dy))}
+            onReset={() => setOffset({ x: 0, y: 0 })}
+            onClose={() => setCompareOn(false)}
+          />
+        ) : null}
         {srcDoc !== null && !loaded ? (
           <p className="mt-2 text-xs text-muted">Memuat preview, sebentar.</p>
         ) : null}

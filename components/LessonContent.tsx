@@ -185,6 +185,7 @@ export default function LessonContent({
                     exercise={lesson.exercise}
                     lessonKey={lessonKey}
                     onExerciseDone={setExerciseDone}
+                    example={lesson.example}
                   />
                 </div>
               </div>
