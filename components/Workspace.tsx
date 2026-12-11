@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import CodeMirrorEditor from "./CodeMirrorEditor";
+import { Skeleton, WorkspaceSkeleton } from "./Skeleton";
 import WorkspaceTerminal from "./WorkspaceTerminal";
 import {
   buildPreviewDoc,
@@ -332,9 +333,9 @@ export default function Workspace() {
           <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
             Workspace
           </h1>
-          <p className="mt-1.5 text-sm text-muted">Memuat file kamu...</p>
+          <Skeleton className="mt-1.5 h-5 w-56 max-w-full" />
         </header>
-        <div className="h-96 animate-pulse rounded-card border border-line bg-surface" />
+        <WorkspaceSkeleton />
       </div>
     );
   }
@@ -728,12 +729,16 @@ export default function Workspace() {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span
-            className="rounded-md bg-surface-soft px-2.5 py-1.5 text-xs font-medium text-ink-soft"
-            role="status"
-          >
-            {saveLabel}
-          </span>
+          {saveState === "memuat" ? (
+            <Skeleton className="h-8 w-24 rounded-lg" />
+          ) : (
+            <span
+              className="rounded-md bg-surface-soft px-2.5 py-1.5 text-xs font-medium text-ink-soft"
+              role="status"
+            >
+              {saveLabel}
+            </span>
+          )}
           {confirmReset ? (
             <span className="flex items-center gap-1">
               <button

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useProgress } from "@/components/ProgressProvider";
 import { Card, EmptyState, ProgressBar, SectionTitle } from "@/components/ui";
+import { Skeleton } from "@/components/Skeleton";
 import {
   computeStreak,
   levelFromXp,
@@ -61,6 +62,7 @@ export default function ProgressContent() {
       </header>
 
       <Card className="p-5">
+        {loaded ? (
         <div className="flex flex-col gap-5 sm:flex-row sm:divide-x sm:divide-line">
           <div className="flex-1">
             <p className="text-sm font-medium text-muted">Level</p>
@@ -87,6 +89,20 @@ export default function ProgressContent() {
             </p>
           </div>
         </div>
+        ) : (
+          <div className="flex flex-col gap-5 sm:flex-row sm:divide-x sm:divide-line">
+            {[0, 1, 2].map((i) => (
+              <div key={i} className={i === 0 ? "flex-1" : "flex-1 sm:pl-5"}>
+                <Skeleton className="h-4 w-16" />
+                <Skeleton className="mt-2 h-9 w-20" />
+                <Skeleton className="mt-2 h-4 w-44 max-w-full" />
+                {i === 0 ? (
+                  <Skeleton className="mt-3 h-2 w-full rounded-full" />
+                ) : null}
+              </div>
+            ))}
+          </div>
+        )}
       </Card>
 
       <section>
@@ -96,7 +112,8 @@ export default function ProgressContent() {
         />
         <Card className="overflow-hidden">
           <ul className="divide-y divide-line">
-            {PATHS.map((path) => {
+            {loaded ? (
+              PATHS.map((path) => {
               const pct = pathPercent(progress, path.id);
               const count = pathCompletedCount(progress, path.id);
               return (
@@ -113,7 +130,19 @@ export default function ProgressContent() {
                   <span className="w-10 shrink-0 text-right text-sm font-semibold text-ink">{pct}%</span>
                 </li>
               );
-            })}
+              })
+            ) : (
+              [0, 1, 2].map((i) => (
+                <li key={i} className="flex items-center gap-4 px-5 py-4">
+                  <span className="min-w-0 flex-1">
+                    <Skeleton className="h-4 w-32" />
+                    <Skeleton className="mt-1.5 h-3 w-28" />
+                  </span>
+                  <Skeleton className="h-2 w-32 shrink-0 rounded-full sm:w-48" />
+                  <Skeleton className="h-4 w-10 shrink-0" />
+                </li>
+              ))
+            )}
           </ul>
         </Card>
       </section>
@@ -141,7 +170,20 @@ export default function ProgressContent() {
       <section>
         <SectionTitle title="Pelajaran yang sudah selesai" />
         {!loaded ? (
-          <p className="text-sm text-muted">Memuat progres...</p>
+          <Card className="overflow-hidden">
+            <ul className="divide-y divide-line">
+              {[0, 1, 2].map((i) => (
+                <li key={i} className="flex items-center gap-3 px-5 py-3">
+                  <Skeleton className="h-5 w-5 shrink-0 rounded-full" />
+                  <span className="min-w-0 flex-1">
+                    <Skeleton className="h-4 w-48 max-w-full" />
+                    <Skeleton className="mt-1.5 h-3 w-24" />
+                  </span>
+                  <Skeleton className="h-3 w-12 shrink-0" />
+                </li>
+              ))}
+            </ul>
+          </Card>
         ) : completedLessons.length === 0 ? (
           <EmptyState
             title="Belum ada pelajaran selesai"

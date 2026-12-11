@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useProgress } from "@/components/ProgressProvider";
 import { Badge, Card, ProgressBar, ProgressRing, SectionTitle } from "@/components/ui";
+import { Skeleton } from "@/components/Skeleton";
 import { SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import {
   computeStreak,
@@ -191,13 +192,15 @@ export default function DashboardContent({ userName }: { userName: string }) {
         <h1 className="mt-1 max-w-xl text-3xl font-extrabold leading-[1.1] tracking-tight text-ink sm:text-4xl lg:text-[2.75rem]">
           Selamat datang kembali, {userName}
         </h1>
-        <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-soft sm:text-base">
-          {loaded && nextDetail
-            ? `Berikutnya: ${nextDetail.lesson.title}, ${nextDetail.lesson.minutes} menit.`
-            : loaded
-              ? "Semua pelajaran di jalur ini sudah selesai. Kerja bagus, lanjutkan ke proyek terpandu."
-              : "Memuat progres belajar kamu..."}
-        </p>
+        {loaded ? (
+          <p className="mt-2 max-w-xl text-sm leading-relaxed text-ink-soft sm:text-base">
+            {nextDetail
+              ? `Berikutnya: ${nextDetail.lesson.title}, ${nextDetail.lesson.minutes} menit.`
+              : "Semua pelajaran di jalur ini sudah selesai. Kerja bagus, lanjutkan ke proyek terpandu."}
+          </p>
+        ) : (
+          <Skeleton className="mt-2 h-5 w-80 max-w-full" />
+        )}
       </header>
 
       {!SUPABASE_CONFIGURED ? (
@@ -225,18 +228,32 @@ export default function DashboardContent({ userName }: { userName: string }) {
               HTML • CSS • JavaScript
             </p>
             <div className="mt-4">
-              <div className="flex items-center justify-between text-sm">
-                <span className="font-semibold text-ink">{pathPct}% selesai</span>
-                <span className="text-muted">
-                  {pathDone} / {currentPath.lessons.length} pelajaran
-                </span>
-              </div>
-              <div className="mt-2">
-                <ProgressBar percent={pathPct} />
-              </div>
+              {loaded ? (
+                <>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-semibold text-ink">{pathPct}% selesai</span>
+                    <span className="text-muted">
+                      {pathDone} / {currentPath.lessons.length} pelajaran
+                    </span>
+                  </div>
+                  <div className="mt-2">
+                    <ProgressBar percent={pathPct} />
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center justify-between">
+                    <Skeleton className="h-4 w-20" />
+                    <Skeleton className="h-4 w-24" />
+                  </div>
+                  <Skeleton className="mt-2 h-2 w-full rounded-full" />
+                </>
+              )}
             </div>
             <div className="mt-5">
-              {nextDetail ? (
+              {!loaded ? (
+                <Skeleton className="h-10 w-44 rounded-[10px]" />
+              ) : nextDetail ? (
                 <Link
                   href={`/learn/${nextDetail.path.id}/${nextDetail.lesson.id}`}
                   className="inline-flex items-center gap-2 rounded-[10px] bg-accent px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"
@@ -266,7 +283,8 @@ export default function DashboardContent({ userName }: { userName: string }) {
         />
         <Card className="overflow-hidden">
           <ul className="divide-y divide-line">
-            {PATHS.map((path, i) => {
+            {loaded ? (
+              PATHS.map((path, i) => {
               const pct = pathPercent(progress, path.id);
               const count = pathCompletedCount(progress, path.id);
               const isCurrent = path.id === currentPath.id;
@@ -314,7 +332,23 @@ export default function DashboardContent({ userName }: { userName: string }) {
                   </Link>
                 </li>
               );
-            })}
+              })
+            ) : (
+              [0, 1, 2].map((i) => (
+                <li key={i} className="flex items-center gap-3 px-5 py-4 sm:gap-4">
+                  <Skeleton className="h-4 w-6 shrink-0" />
+                  <Skeleton className="h-2.5 w-2.5 shrink-0 rounded-full" />
+                  <span className="min-w-0 flex-1">
+                    <Skeleton className="h-4 w-40 max-w-full" />
+                    <Skeleton className="mt-1.5 h-3 w-56 max-w-full" />
+                  </span>
+                  <span className="shrink-0">
+                    <Skeleton className="h-4 w-10" />
+                    <Skeleton className="mt-1 h-3 w-16" />
+                  </span>
+                </li>
+              ))
+            )}
           </ul>
         </Card>
       </section>
@@ -394,21 +428,34 @@ export default function DashboardContent({ userName }: { userName: string }) {
             <Card className="p-5 sm:p-6">
               <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
                 <div className="flex shrink-0 items-center gap-5">
-                  <ProgressRing percent={percent} size={120} stroke={10} />
-                  <div>
-                    <p className="text-sm font-semibold text-ink">
-                      Level {level} • {progress.xp} XP
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted">
-                      {xpInLevel}/100 XP ke level {level + 1}
-                    </p>
-                    <p className="mt-2 text-sm text-muted">
-                      {done} / {total} pelajaran selesai
-                    </p>
-                  </div>
+                  {loaded ? (
+                    <ProgressRing percent={percent} size={120} stroke={10} />
+                  ) : (
+                    <Skeleton className="h-[120px] w-[120px] shrink-0 rounded-full" />
+                  )}
+                  {loaded ? (
+                    <div>
+                      <p className="text-sm font-semibold text-ink">
+                        Level {level} • {progress.xp} XP
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted">
+                        {xpInLevel}/100 XP ke level {level + 1}
+                      </p>
+                      <p className="mt-2 text-sm text-muted">
+                        {done} / {total} pelajaran selesai
+                      </p>
+                    </div>
+                  ) : (
+                    <div>
+                      <Skeleton className="h-4 w-32" />
+                      <Skeleton className="mt-2 h-3 w-24" />
+                      <Skeleton className="mt-2.5 h-4 w-28" />
+                    </div>
+                  )}
                 </div>
                 <ul className="flex-1 space-y-2.5">
-                  {PATHS.map((path) => {
+                  {loaded ? (
+                    PATHS.map((path) => {
                     const pct = pathPercent(progress, path.id);
                     return (
                       <li key={path.id} className="flex items-center gap-3 text-sm">
@@ -421,10 +468,20 @@ export default function DashboardContent({ userName }: { userName: string }) {
                         <span className="font-semibold text-ink">{pct}%</span>
                       </li>
                     );
-                  })}
+                    })
+                  ) : (
+                    [0, 1, 2].map((i) => (
+                      <li key={i} className="flex items-center gap-3 text-sm">
+                        <Skeleton className="h-2.5 w-2.5 shrink-0 rounded-full" />
+                        <Skeleton className="h-4 w-28 flex-1" />
+                        <Skeleton className="h-4 w-10" />
+                      </li>
+                    ))
+                  )}
                 </ul>
               </div>
               <div className="mt-6 border-t border-line pt-5">
+                {loaded ? (
                 <svg viewBox="0 0 200 80" className="w-full" role="img" aria-label="Grafik hari aktif 5 minggu terakhir">
                   <line x1="10" y1="24" x2="190" y2="24" stroke="var(--color-line)" strokeWidth="1" />
                   <line x1="10" y1="47" x2="190" y2="47" stroke="var(--color-line)" strokeWidth="1" />
@@ -449,6 +506,9 @@ export default function DashboardContent({ userName }: { userName: string }) {
                     />
                   ))}
                 </svg>
+                ) : (
+                  <Skeleton className="h-20 w-full" />
+                )}
                 <div className="flex justify-between text-[11px] text-muted">
                   <span>5 minggu lalu</span>
                   <span>Minggu ini</span>
@@ -466,33 +526,50 @@ export default function DashboardContent({ userName }: { userName: string }) {
                   <FlameIcon className="h-4 w-4 text-chip-html" />
                   Streak kamu
                 </p>
-                <p className="mt-2 text-4xl font-extrabold tracking-tight text-ink">
-                  {streak} hari
-                </p>
-                <p className="mt-1 text-sm text-muted">
-                  {streak === 0
-                    ? "Selesaikan satu pelajaran hari ini untuk mulai."
-                    : lastActiveLabel
-                      ? `Terakhir aktif ${lastActiveLabel}.`
-                      : "Terus pertahankan konsistensinya!"}
-                </p>
+                {loaded ? (
+                  <p className="mt-2 text-4xl font-extrabold tracking-tight text-ink">
+                    {streak} hari
+                  </p>
+                ) : (
+                  <Skeleton className="mt-2 h-9 w-28" />
+                )}
+                {loaded ? (
+                  <p className="mt-1 text-sm text-muted">
+                    {streak === 0
+                      ? "Selesaikan satu pelajaran hari ini untuk mulai."
+                      : lastActiveLabel
+                        ? `Terakhir aktif ${lastActiveLabel}.`
+                        : "Terus pertahankan konsistensinya!"}
+                  </p>
+                ) : (
+                  <Skeleton className="mt-2 h-4 w-56 max-w-full" />
+                )}
               </div>
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent-ink">
                 <MedalIcon className="h-6 w-6" />
               </span>
             </div>
             <div className="mt-5 flex items-end justify-between gap-1.5">
-              {days.map((d) => (
-                <div key={d.key} className="flex flex-1 flex-col items-center gap-1.5">
-                  <span
-                    className={`w-full rounded-md ${
-                      activitySet.has(d.key) ? "h-10 bg-accent" : "h-3.5 bg-surface-soft"
-                    }`}
-                    title={activitySet.has(d.key) ? "Belajar" : "Belum ada aktivitas"}
-                  />
-                  <span className="text-[11px] text-muted">{d.label}</span>
-                </div>
-              ))}
+              {loaded ? (
+                days.map((d) => (
+                  <div key={d.key} className="flex flex-1 flex-col items-center gap-1.5">
+                    <span
+                      className={`w-full rounded-md ${
+                        activitySet.has(d.key) ? "h-10 bg-accent" : "h-3.5 bg-surface-soft"
+                      }`}
+                      title={activitySet.has(d.key) ? "Belajar" : "Belum ada aktivitas"}
+                    />
+                    <span className="text-[11px] text-muted">{d.label}</span>
+                  </div>
+                ))
+              ) : (
+                [0, 1, 2, 3, 4, 5, 6].map((i) => (
+                  <div key={i} className="flex flex-1 flex-col items-center gap-1.5">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-3 w-6" />
+                  </div>
+                ))
+              )}
             </div>
           </Card>
 
