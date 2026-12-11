@@ -1,6 +1,6 @@
+import Link from "next/link";
 import { Badge, Card } from "@/components/ui";
 import { PROJECTS } from "@/lib/curriculum";
-
 
 export const metadata = {
   title: "Projects - Codexa",
@@ -16,33 +16,39 @@ export default function ProjectsPage() {
         </h1>
         <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">
           Belajar dengan membangun aplikasi nyata. Setiap proyek punya tujuan,
-          keterampilan yang dipakai, dan langkah demi langkah. Panduan lengkap
-          dan integrasi workspace hadir di Fase 4.
+          keterampilan yang dipakai, dan langkah demi langkah. Buka satu
+          proyek untuk melihat panduan lengkapnya.
         </p>
       </header>
 
       <div className="grid gap-4 md:grid-cols-2">
         {PROJECTS.map((project, index) => (
-          <Card key={project.id} className="flex flex-col p-5 sm:p-6">
-            <div className="flex items-start justify-between gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-soft font-mono text-sm font-bold text-accent-ink">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <Badge tone="soft">Fase 4</Badge>
-            </div>
-            <h2 className="mt-4 text-base font-semibold text-ink">{project.title}</h2>
-            <p className="mt-1.5 flex-1 text-sm leading-relaxed text-ink-soft">
-              {project.description}
-            </p>
-            <div className="mt-4 flex flex-wrap gap-1.5">
-              {project.skills.map((skill) => (
-                <Badge key={skill}>{skill}</Badge>
-              ))}
-            </div>
-            <p className="mt-4 border-t border-line pt-3 text-xs text-muted">
-              {project.milestones} langkah · sekitar {project.minutes} menit
-            </p>
-          </Card>
+          <Link
+            key={project.id}
+            href={`/projects/${project.id}`}
+            className="block min-h-11 rounded-card"
+          >
+            <Card className="flex h-full flex-col p-5 transition-colors hover:border-line-strong sm:p-6">
+              <div className="flex items-start justify-between gap-3">
+                <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent-soft font-mono text-sm font-bold text-accent-ink">
+                  {String(index + 1).padStart(2, "0")}
+                </span>
+                <Badge tone="soft">Panduan lengkap</Badge>
+              </div>
+              <h2 className="mt-4 text-base font-semibold text-ink">{project.title}</h2>
+              <p className="mt-1.5 flex-1 text-sm leading-relaxed text-ink-soft">
+                {project.description}
+              </p>
+              <div className="mt-4 flex flex-wrap gap-1.5">
+                {project.skills.map((skill) => (
+                  <Badge key={skill}>{skill}</Badge>
+                ))}
+              </div>
+              <p className="mt-4 border-t border-line pt-3 text-xs text-muted">
+                {project.milestones} langkah · sekitar {project.minutes} menit
+              </p>
+            </Card>
+          </Link>
         ))}
       </div>
     </div>
