@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" role="img" aria-label="Ombak laut">
+  <rect width="800" height="600" fill="#e0f2fe"/>
+  <circle cx="650" cy="90" r="48" fill="#fde68a"/>
+  <path d="M0 150 Q100 110 200 150 T400 150 T600 150 T800 150 V600 H0 Z" fill="#7dd3fc"/>
+  <path d="M0 240 Q100 200 200 240 T400 240 T600 240 T800 240 V600 H0 Z" fill="#38bdf8"/>
+  <path d="M0 330 Q100 295 200 330 T400 330 T600 330 T800 330 V600 H0 Z" fill="#0ea5e9"/>
+  <path d="M0 420 Q100 385 200 420 T400 420 T600 420 T800 420 V600 H0 Z" fill="#0284c7"/>
+  <path d="M0 500 Q100 470 200 500 T400 500 T600 500 T800 500 V600 H0 Z" fill="#0369a1"/>
+  <g fill="#ffffff" opacity="0.85">
+    <ellipse cx="150" cy="150" rx="46" ry="12"/>
+    <ellipse cx="450" cy="240" rx="52" ry="12"/>
+    <ellipse cx="620" cy="330" rx="48" ry="12"/>
+    <ellipse cx="250" cy="420" rx="50" ry="12"/>
+  </g>
+</svg>

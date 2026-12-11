@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" role="img" aria-label="Pegunungan">
+  <defs>
+    <linearGradient id="pg-langit" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7dd3fc"/>
+      <stop offset="1" stop-color="#e0f2fe"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#pg-langit)"/>
+  <circle cx="640" cy="110" r="55" fill="#fde68a"/>
+  <ellipse cx="200" cy="120" rx="90" ry="28" fill="#ffffff" opacity="0.9"/>
+  <ellipse cx="430" cy="90" rx="110" ry="30" fill="#ffffff" opacity="0.8"/>
+  <polygon points="0,600 180,240 360,600" fill="#4c1d95"/>
+  <polygon points="240,600 470,180 700,600" fill="#6d28d9"/>
+  <polygon points="470,180 525,265 470,295 425,255" fill="#ffffff"/>
+  <polygon points="560,600 680,300 800,600" fill="#7c3aed"/>
+  <rect y="520" width="800" height="80" fill="#166534"/>
+  <ellipse cx="120" cy="560" rx="60" ry="18" fill="#15803d"/>
+  <ellipse cx="680" cy="565" rx="70" ry="18" fill="#15803d"/>
+</svg>

@@ -5,6 +5,7 @@ import type { WorkspaceLanguage } from "@/lib/workspace";
 import { detectCssValueAt } from "@/lib/css-values";
 import type { CssValueToken } from "@/lib/css-values";
 import CssValueSlider from "./CssValueSlider";
+import AssetLibrary from "./AssetLibrary";
 import SnippetVault from "./SnippetVault";
 import type { SnippetCategory } from "@/lib/snippets";
 import SymbolToolbar from "./SymbolToolbar";
@@ -347,6 +348,13 @@ export default function CodeMirrorEditor({
         getCodeToSave={getSnippetCode}
         onInsert={(text) => insertAtCursor(text)}
       />
+      {language !== "javascript" ? (
+        <AssetLibrary
+          variant="dark"
+          language={language}
+          onInsert={(text) => insertAtCursor(text)}
+        />
+      ) : null}
       <div ref={hostRef} className="min-h-0 flex-1 overflow-hidden" />
     </div>
   );

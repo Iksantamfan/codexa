@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" role="img" aria-label="Taman bunga">
+  <rect width="800" height="600" fill="#e0f2fe"/>
+  <circle cx="660" cy="95" r="50" fill="#fde047"/>
+  <ellipse cx="170" cy="110" rx="95" ry="26" fill="#ffffff" opacity="0.9"/>
+  <rect y="400" width="800" height="200" fill="#bbf7d0"/>
+  <ellipse cx="0" cy="420" rx="220" ry="60" fill="#86efac"/>
+  <ellipse cx="800" cy="430" rx="240" ry="60" fill="#86efac"/>
+  <g>
+    <path d="M150 560 V460" stroke="#16a34a" stroke-width="8" stroke-linecap="round"/>
+    <g fill="#ec4899">
+      <circle cx="150" cy="440" r="18"/>
+      <circle cx="128" cy="452" r="18"/>
+      <circle cx="172" cy="452" r="18"/>
+      <circle cx="136" cy="472" r="18"/>
+      <circle cx="164" cy="472" r="18"/>
+    </g>
+    <circle cx="150" cy="458" r="12" fill="#fde047"/>
+  </g>
+  <g>
+    <path d="M350 560 V470" stroke="#16a34a" stroke-width="8" stroke-linecap="round"/>
+    <g fill="#f59e0b">
+      <circle cx="350" cy="450" r="18"/>
+      <circle cx="328" cy="462" r="18"/>
+      <circle cx="372" cy="462" r="18"/>
+      <circle cx="336" cy="482" r="18"/>
+      <circle cx="364" cy="482" r="18"/>
+    </g>
+    <circle cx="350" cy="468" r="12" fill="#78350f"/>
+  </g>
+  <g>
+    <path d="M550 560 V450" stroke="#16a34a" stroke-width="8" stroke-linecap="round"/>
+    <g fill="#8b5cf6">
+      <circle cx="550" cy="430" r="18"/>
+      <circle cx="528" cy="442" r="18"/>
+      <circle cx="572" cy="442" r="18"/>
+      <circle cx="536" cy="462" r="18"/>
+      <circle cx="564" cy="462" r="18"/>
+    </g>
+    <circle cx="550" cy="448" r="12" fill="#fde047"/>
+  </g>
+  <g>
+    <path d="M680 560 V500" stroke="#16a34a" stroke-width="7" stroke-linecap="round"/>
+    <g fill="#ef4444">
+      <circle cx="680" cy="482" r="14"/>
+      <circle cx="663" cy="492" r="14"/>
+      <circle cx="697" cy="492" r="14"/>
+      <circle cx="669" cy="507" r="14"/>
+      <circle cx="691" cy="507" r="14"/>
+    </g>
+    <circle cx="680" cy="495" r="9" fill="#fde047"/>
+  </g>
+</svg>

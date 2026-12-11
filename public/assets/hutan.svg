@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" role="img" aria-label="Hutan">
+  <rect width="800" height="600" fill="#dbeafe"/>
+  <circle cx="660" cy="100" r="48" fill="#fef08a"/>
+  <ellipse cx="180" cy="100" rx="100" ry="28" fill="#ffffff" opacity="0.85"/>
+  <ellipse cx="0" cy="420" rx="260" ry="120" fill="#86efac"/>
+  <ellipse cx="800" cy="430" rx="280" ry="130" fill="#4ade80"/>
+  <rect y="500" width="800" height="100" fill="#14532d"/>
+  <g>
+    <polygon points="150,500 110,380 190,380" fill="#166534"/>
+    <polygon points="150,430 120,330 180,330" fill="#15803d"/>
+    <rect x="143" y="500" width="14" height="30" fill="#78350f"/>
+  </g>
+  <g>
+    <polygon points="350,500 300,360 400,360" fill="#166534"/>
+    <polygon points="350,420 315,300 385,300" fill="#15803d"/>
+    <rect x="342" y="500" width="16" height="30" fill="#78350f"/>
+  </g>
+  <g>
+    <polygon points="600,500 555,390 645,390" fill="#166534"/>
+    <polygon points="600,440 568,340 632,340" fill="#15803d"/>
+    <rect x="593" y="500" width="14" height="30" fill="#78350f"/>
+  </g>
+  <g>
+    <polygon points="720,500 690,410 750,410" fill="#166534"/>
+    <rect x="714" y="500" width="12" height="30" fill="#78350f"/>
+  </g>
+</svg>

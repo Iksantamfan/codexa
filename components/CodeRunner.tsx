@@ -21,6 +21,7 @@ import DevToolsPanel from "./DevToolsPanel";
 import HintSteps from "./HintSteps";
 import SlowMotionPanel from "./SlowMotionPanel";
 import SnippetVault from "./SnippetVault";
+import AssetLibrary from "./AssetLibrary";
 import type { SnippetCategory } from "@/lib/snippets";
 import {
   extractVarNames,
@@ -733,6 +734,13 @@ export default function CodeRunner({
         }}
         onInsert={(text) => insertSymbol(text)}
       />
+
+      {exercise.language === "html" || exercise.language === "css" ? (
+        <AssetLibrary
+          language={exercise.language}
+          onInsert={(text) => insertSymbol(text)}
+        />
+      ) : null}
 
       <HintSteps hints={exercise.hints} />
 

@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600" role="img" aria-label="Pantai">
+  <defs>
+    <linearGradient id="pt-langit" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7dd3fc"/>
+      <stop offset="1" stop-color="#fef9c3"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="600" fill="url(#pt-langit)"/>
+  <circle cx="650" cy="100" r="52" fill="#fde047"/>
+  <ellipse cx="180" cy="110" rx="90" ry="26" fill="#ffffff" opacity="0.9"/>
+  <rect y="300" width="800" height="180" fill="#0ea5e9"/>
+  <path d="M0 340 Q100 320 200 340 T400 340 T600 340 T800 340 V480 H0 Z" fill="#38bdf8"/>
+  <path d="M0 400 Q100 385 200 400 T400 400 T600 400 T800 400 V480 H0 Z" fill="#0284c7"/>
+  <rect y="480" width="800" height="120" fill="#fde68a"/>
+  <path d="M170 480 Q160 380 185 320" stroke="#92400e" stroke-width="14" fill="none" stroke-linecap="round"/>
+  <g fill="#16a34a">
+    <ellipse cx="185" cy="310" rx="70" ry="18" transform="rotate(-25 185 310)"/>
+    <ellipse cx="185" cy="310" rx="70" ry="18" transform="rotate(15 185 310)"/>
+    <ellipse cx="185" cy="310" rx="70" ry="18" transform="rotate(55 185 310)"/>
+    <ellipse cx="185" cy="310" rx="70" ry="18" transform="rotate(-65 185 310)"/>
+  </g>
+  <circle cx="170" cy="335" r="10" fill="#78350f"/>
+  <circle cx="200" cy="340" r="10" fill="#78350f"/>
+  <ellipse cx="560" cy="540" rx="90" ry="14" fill="#f59e0b" opacity="0.5"/>
+</svg>
