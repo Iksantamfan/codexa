@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { WorkspaceLanguage } from "@/lib/workspace";
+import { detectCssValueAt } from "@/lib/css-values";
+import type { CssValueToken } from "@/lib/css-values";
+import CssValueSlider from "./CssValueSlider";
 import SymbolToolbar from "./SymbolToolbar";
 
 /**
@@ -42,11 +45,16 @@ export default function CodeMirrorEditor({
     redo: typeof import("@codemirror/commands").redo;
   } | null>(null);
   const [editorReady, setEditorReady] = useState(false);
+  const [cssValue, setCssValue] = useState<CssValueToken | null>(null);
+  const cssValueRef = useRef<CssValueToken | null>(null);
+  const dismissedRangeRef = useRef<{ from: number; to: number } | null>(null);
   const onChangeRef = useRef(onChange);
+  const languageRef = useRef(language);
   const readyRef = useRef(false);
   const contentRef = useRef(initialContent);
   useEffect(() => {
     onChangeRef.current = onChange;
+    languageRef.current = language;
     contentRef.current = initialContent;
   });
 
@@ -90,6 +98,30 @@ export default function CodeMirrorEditor({
       const updateListener = EditorView.updateListener.of((update) => {
         if (update.docChanged) {
           onChangeRef.current(update.state.doc.toString());
+        }
+        // Slider nilai CSS: ketuk nilai di editor memunculkan panel.
+        // Deteksi jalan tiap kursor berpindah atau dokumen berubah.
+        if (update.selectionSet || update.docChanged) {
+          const head = update.state.selection.main.head;
+          const token = detectCssValueAt(
+            update.state.doc.toString(),
+            head,
+            languageRef.current,
+          );
+          const dismissed = dismissedRangeRef.current;
+          if (
+            token &&
+            dismissed &&
+            token.from === dismissed.from &&
+            token.to === dismissed.to
+          ) {
+            cssValueRef.current = null;
+            setCssValue(null);
+          } else {
+            if (token) dismissedRangeRef.current = null;
+            cssValueRef.current = token;
+            setCssValue(token);
+          }
         }
       });
 
@@ -150,6 +182,9 @@ export default function CodeMirrorEditor({
   useEffect(() => {
     const view = viewRef.current;
     if (!view || !readyRef.current) return;
+    dismissedRangeRef.current = null;
+    cssValueRef.current = null;
+    setCssValue(null);
     const current = view.state.doc.toString();
     if (current !== initialContent) {
       view.dispatch({
@@ -228,6 +263,32 @@ export default function CodeMirrorEditor({
     view.focus();
   };
 
+  // Slider nilai CSS: ganti teks token lewat dispatch CodeMirror.
+  // Perubahan masuk riwayat editor (perubahan dalam 500ms digabung
+  // jadi satu langkah undo), memicu updateListener sehingga autosave
+  // dan preview berjalan seperti mengetik biasa. Sengaja tidak
+  // memanggil focus supaya keyboard HP tidak muncul saat menggeser.
+  const applyCssValue = (text: string) => {
+    const view = viewRef.current;
+    const cm = cmRef.current;
+    const token = cssValueRef.current;
+    if (!view || !cm || !token) return;
+    view.dispatch({
+      changes: { from: token.from, to: token.to, insert: text },
+      selection: cm.EditorSelection.cursor(token.from + text.length),
+      scrollIntoView: false,
+    });
+  };
+
+  const closeCssValue = () => {
+    const token = cssValueRef.current;
+    if (token) {
+      dismissedRangeRef.current = { from: token.from, to: token.to };
+    }
+    cssValueRef.current = null;
+    setCssValue(null);
+  };
+
   return (
     <div className="flex h-full flex-col overflow-hidden bg-[#211d33]">
       <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2">
@@ -243,6 +304,13 @@ export default function CodeMirrorEditor({
         onUndo={handleUndo}
         onRedo={handleRedo}
       />
+      {cssValue !== null ? (
+        <CssValueSlider
+          token={cssValue}
+          onApply={applyCssValue}
+          onClose={closeCssValue}
+        />
+      ) : null}
       <div ref={hostRef} className="min-h-0 flex-1 overflow-hidden" />
     </div>
   );

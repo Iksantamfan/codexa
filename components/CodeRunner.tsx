@@ -5,6 +5,9 @@ import type { LessonExercise } from "@/lib/curriculum";
 import { friendlyErrorRuntimeScript } from "@/lib/friendly-errors";
 import { highlightScript, keyToPath } from "@/lib/dom-visualizer";
 import type { DomNode, InspectorValue } from "@/lib/dom-visualizer";
+import { detectCssValueAt } from "@/lib/css-values";
+import type { CssValueToken } from "@/lib/css-values";
+import CssValueSlider from "./CssValueSlider";
 import DevToolsPanel from "./DevToolsPanel";
 import HintSteps from "./HintSteps";
 import SymbolToolbar from "./SymbolToolbar";
@@ -114,6 +117,9 @@ export default function CodeRunner({
   const [inspectExpr, setInspectExpr] = useState("");
   const [highlightPath, setHighlightPath] = useState<number[] | null>(null);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [cssValue, setCssValue] = useState<CssValueToken | null>(null);
+  const cssValueRef = useRef<CssValueToken | null>(null);
+  const dismissedRangeRef = useRef<{ from: number; to: number } | null>(null);
   const doneRef = useRef(false);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const pendingSelectionRef = useRef<number | null>(null);
@@ -297,6 +303,75 @@ export default function CodeRunner({
     onExerciseDone?.(allPassed);
   };
 
+  // Slider nilai CSS: deteksi dari nilai textarea yang sedang tampil
+  // (bukan state, supaya tidak ketinggalan setelah execCommand).
+  const detectAtCursor = () => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    if (exercise.language !== "css" && exercise.language !== "html") {
+      cssValueRef.current = null;
+      setCssValue(null);
+      return;
+    }
+    const pos = ta.selectionStart ?? 0;
+    const token = detectCssValueAt(
+      ta.value,
+      pos,
+      exercise.language as "css" | "html",
+    );
+    const dismissed = dismissedRangeRef.current;
+    if (
+      token &&
+      dismissed &&
+      token.from === dismissed.from &&
+      token.to === dismissed.to
+    ) {
+      cssValueRef.current = null;
+      setCssValue(null);
+      return;
+    }
+    if (token) dismissedRangeRef.current = null;
+    cssValueRef.current = token;
+    setCssValue(token);
+  };
+
+  // Slider nilai CSS: ganti teks token lewat execCommand supaya riwayat
+  // undo bawaan browser tetap jalan, seperti toolbar simbol. Kalau
+  // preview sudah terbuka, bangun ulang supaya perubahan terlihat live.
+  const applyCssValue = (text: string) => {
+    const ta = textareaRef.current;
+    const token = cssValueRef.current;
+    if (!ta || !token) return;
+    const current = ta.value;
+    const newCode =
+      current.slice(0, token.from) + text + current.slice(token.to);
+    ta.focus();
+    ta.setSelectionRange(token.from, token.to);
+    const ok =
+      typeof document.execCommand === "function" &&
+      document.execCommand("insertText", false, text);
+    if (!ok) setCode(newCode);
+    if (srcDoc !== null) {
+      setSrcDoc(
+        buildSrcDoc(newCode, exercise.language, {
+          highlightPath,
+          inspectExpr,
+        }),
+      );
+      setLoaded(false);
+    }
+    window.setTimeout(() => detectAtCursor(), 0);
+  };
+
+  const closeCssValue = () => {
+    const token = cssValueRef.current;
+    if (token) {
+      dismissedRangeRef.current = { from: token.from, to: token.to };
+    }
+    cssValueRef.current = null;
+    setCssValue(null);
+  };
+
   const reset = () => {
     setCode(exercise.starterCode);
     setSrcDoc(null);
@@ -305,6 +380,9 @@ export default function CodeRunner({
     setInspectResult(null);
     setHighlightPath(null);
     setSelectedKey(null);
+    cssValueRef.current = null;
+    dismissedRangeRef.current = null;
+    setCssValue(null);
     doneRef.current = false;
     try {
       window.localStorage.removeItem(draftKey);
@@ -370,11 +448,21 @@ export default function CodeRunner({
           onUndo={handleUndo}
           onRedo={handleRedo}
         />
+        {cssValue !== null ? (
+          <CssValueSlider
+            token={cssValue}
+            onApply={applyCssValue}
+            onClose={closeCssValue}
+          />
+        ) : null}
         <textarea
           id={`editor-${lessonKey}`}
           ref={textareaRef}
           value={code}
           onChange={(e) => setCode(e.target.value)}
+          onSelect={detectAtCursor}
+          onClick={detectAtCursor}
+          onKeyUp={detectAtCursor}
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
