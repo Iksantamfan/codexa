@@ -1,9 +1,45 @@
+export type LessonBodySection = {
+  heading: string;
+  paragraphs: string[];
+};
+
+export type LessonExample = {
+  language: "html" | "css" | "javascript";
+  code: string;
+  note?: string;
+};
+
+export type LessonCheck = {
+  label: string;
+  kind: "code" | "text";
+  needle: string;
+};
+
+export type LessonExercise = {
+  language: "html" | "css" | "javascript";
+  instructions: string;
+  starterCode: string;
+  expectedOutput: string;
+  checks: LessonCheck[];
+};
+
+export type QuizQuestion = {
+  question: string;
+  options: string[];
+  answer: number;
+  explanation: string;
+};
+
 export type Lesson = {
   id: string;
   title: string;
   description: string;
   objectives: string[];
   minutes: number;
+  body?: LessonBodySection[];
+  example?: LessonExample;
+  exercise?: LessonExercise;
+  quiz?: QuizQuestion[];
 };
 
 export type Path = {
@@ -39,6 +75,86 @@ export const PATHS: Path[] = [
           "Menyebutkan contoh elemen HTML yang sering dipakai",
         ],
         minutes: 10,
+        body: [
+          {
+            heading: "Apa itu HTML",
+            paragraphs: [
+              "HTML adalah bahasa markup untuk menyusun struktur halaman web. Kata markup berarti kita menandai bagian-bagian konten: ini judul, ini paragraf, ini link.",
+              "HTML bukan bahasa pemrograman seperti JavaScript. HTML tidak menghitung atau mengambil keputusan. Tugasnya satu: menjelaskan struktur konten supaya browser tahu cara menampilkannya.",
+            ],
+          },
+          {
+            heading: "Bagaimana browser membaca HTML",
+            paragraphs: [
+              "Saat kamu membuka sebuah halaman, browser membaca file HTML dari atas ke bawah. Setiap tag yang ia temui diubah menjadi elemen di layar: tag h1 menjadi judul besar, tag p menjadi paragraf, tag a menjadi link yang bisa diklik.",
+              "Kalau ada tag yang salah tulis, browser tidak berhenti. Ia menebak maksudmu dan tetap menampilkan halaman sebisanya. Karena itu halaman yang rusak tetap bisa tampil, tapi hasilnya sering tidak sesuai harapan.",
+            ],
+          },
+          {
+            heading: "HTML, CSS, dan JavaScript punya peran masing-masing",
+            paragraphs: [
+              "Bayangkan sebuah rumah. HTML adalah dinding dan ruangannya: struktur. CSS adalah cat, lantai, dan furniturnya: tampilan. JavaScript adalah listrik dan keran airnya: interaksi yang membuat rumah bisa dipakai.",
+              "Di Codexa kamu belajar ketiganya berurutan. Mulai dari HTML dulu, karena tanpa struktur yang benar, tampilan dan interaksi tidak punya tempat menempel.",
+            ],
+          },
+        ],
+        example: {
+          language: "html",
+          code: `<h1>Halo, Codexa</h1>
+<p>Ini halaman pertamaku.</p>
+<p>Aku sedang belajar HTML.</p>`,
+          note: "Tiga baris ini saja sudah cukup untuk membuat halaman web. Coba ubah teksnya lalu tekan Jalankan.",
+        },
+        exercise: {
+          language: "html",
+          instructions:
+            "Di editor, buat judul besar bertuliskan Halo, Codexa dan satu paragraf yang menjelaskan siapa kamu dalam satu kalimat.",
+          starterCode: "<!-- Tulis kodemu di sini -->\n",
+          expectedOutput:
+            "Halaman menampilkan judul besar Halo, Codexa dan satu paragraf di bawahnya.",
+          checks: [
+            { label: "Ada tag h1 di kodemu", kind: "code", needle: "<h1>" },
+            {
+              label: "Judul berisi teks Halo, Codexa",
+              kind: "text",
+              needle: "Halo, Codexa",
+            },
+            { label: "Ada tag paragraf", kind: "code", needle: "<p>" },
+          ],
+        },
+        quiz: [
+          {
+            question: "HTML adalah singkatan dari apa?",
+            options: [
+              "HyperText Markup Language",
+              "HighText Machine Language",
+              "Hyperlink Text Making Language",
+              "Home Tool Markup Language",
+            ],
+            answer: 0,
+            explanation:
+              "HTML adalah HyperText Markup Language, bahasa markup untuk menyusun struktur halaman web.",
+          },
+          {
+            question: "Tag mana yang membuat judul paling besar di halaman?",
+            options: ["<p>", "<h1>", "<title>", "<header>"],
+            answer: 1,
+            explanation:
+              "h1 adalah heading level pertama, judul terbesar dan paling penting di halaman.",
+          },
+          {
+            question: "Apa yang dilakukan browser saat membuka file HTML?",
+            options: [
+              "Mengubah tag menjadi elemen yang tampil di layar",
+              "Menghapus semua tag dan hanya menampilkan teks",
+              "Menyimpan file ke database",
+              "Mengubah HTML menjadi gambar",
+            ],
+            answer: 0,
+            explanation:
+              "Browser membaca tag HTML dari atas ke bawah lalu menggambar elemennya di layar.",
+          },
+        ],
       },
       {
         id: "struktur-dokumen",
@@ -51,6 +167,119 @@ export const PATHS: Path[] = [
           "Mengetahui fungsi doctype",
         ],
         minutes: 12,
+        body: [
+          {
+            heading: "Kerangka dasar setiap dokumen",
+            paragraphs: [
+              "Setiap dokumen HTML memakai kerangka yang sama. Ada empat bagian yang selalu ada: doctype, html, head, dan body. Hafalkan kerangka ini, karena kamu akan menulisnya di hampir setiap proyek.",
+              "Tag html membungkus seluruh dokumen. Di dalamnya ada dua bagian besar: head yang berisi informasi tentang halaman, dan body yang berisi semua konten yang tampil.",
+            ],
+          },
+          {
+            heading: "Apa isi head",
+            paragraphs: [
+              "Head berisi hal-hal yang tidak tampil langsung di halaman, tapi penting. Contohnya title yang menjadi judul tab browser, meta charset yang mengatur pengkodean karakter, dan link ke file CSS.",
+              "Isi head yang paling sering kamu tulis di awal belajar adalah title. Judul tab yang jelas membantu kamu menemukan halamanmu saat banyak tab terbuka.",
+            ],
+          },
+          {
+            heading: "Apa isi body",
+            paragraphs: [
+              "Body berisi semua yang dilihat pengunjung: judul, paragraf, gambar, link, daftar, tabel, dan form. Kalau ada konten yang tampil di layar, tempatnya di body.",
+              "Satu dokumen hanya punya satu body. Semua elemen konten bersarang di dalamnya, dan urutannya di dalam body sama dengan urutan tampilnya di layar, dari atas ke bawah.",
+            ],
+          },
+          {
+            heading: "Fungsi doctype",
+            paragraphs: [
+              "Baris <!DOCTYPE html> di baris pertama memberitahu browser bahwa dokumen ini memakai HTML5. Tanpa baris ini browser masuk ke mode lama dan bisa menampilkan halaman dengan cara yang berbeda.",
+              "Doctype bukan tag HTML biasa. Ia tidak punya tag penutup dan selalu ditulis persis seperti itu di baris pertama, sebelum tag html.",
+            ],
+          },
+        ],
+        example: {
+          language: "html",
+          code: `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title>Belajar HTML</title>
+</head>
+<body>
+  <h1>Halo, Codexa</h1>
+  <p>Ini isi halamanku.</p>
+</body>
+</html>`,
+          note: "Perhatikan urutannya: doctype, html, head, lalu body. Semua konten tampil berada di dalam body.",
+        },
+        exercise: {
+          language: "html",
+          instructions:
+            "Lengkapi kerangka dokumen di bawah: isi title dengan Belajar HTML dan tambahkan h1 bertuliskan Halaman Pertamaku di dalam body.",
+          starterCode: `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <title></title>
+</head>
+<body>
+  <!-- Tambahkan h1 di sini -->
+</body>
+</html>
+`,
+          expectedOutput:
+            "Tab preview berjudul Belajar HTML dan halaman menampilkan judul Halaman Pertamaku.",
+          checks: [
+            {
+              label: "Doctype ada di baris pertama",
+              kind: "code",
+              needle: "<!DOCTYPE html>",
+            },
+            {
+              label: "Title berisi Belajar HTML",
+              kind: "code",
+              needle: "<title>Belajar HTML</title>",
+            },
+            {
+              label: "Halaman menampilkan Halaman Pertamaku",
+              kind: "text",
+              needle: "Halaman Pertamaku",
+            },
+          ],
+        },
+        quiz: [
+          {
+            question: "Baris mana yang harus ada di baris pertama dokumen HTML?",
+            options: ["<!DOCTYPE html>", "<html>", "<head>", "<body>"],
+            answer: 0,
+            explanation:
+              "Doctype di baris pertama memberitahu browser bahwa ini dokumen HTML5.",
+          },
+          {
+            question: "Di mana letak judul tab browser?",
+            options: [
+              "Di dalam tag title pada head",
+              "Di dalam tag h1",
+              "Di dalam tag body",
+              "Di dalam tag meta",
+            ],
+            answer: 0,
+            explanation:
+              "Tag title di dalam head menjadi teks judul tab browser.",
+          },
+          {
+            question: "Konten apa yang boleh ada di dalam body?",
+            options: [
+              "Semua konten yang tampil di halaman",
+              "Hanya judul tab",
+              "Hanya link CSS",
+              "Hanya karakter encoding",
+            ],
+            answer: 0,
+            explanation:
+              "Body berisi semua konten yang dilihat pengunjung halaman.",
+          },
+        ],
       },
       {
         id: "elemen-dan-atribut",
@@ -63,6 +292,88 @@ export const PATHS: Path[] = [
           "Membedakan elemen kosong dan elemen berpasangan",
         ],
         minutes: 12,
+        body: [
+          {
+            heading: "Anatomi sebuah elemen",
+            paragraphs: [
+              "Sebuah elemen biasanya punya tiga bagian: tag pembuka, isi, dan tag penutup. Contohnya <p>Ini paragraf</p>: tag pembuka <p>, isi Ini paragraf, dan tag penutup </p>.",
+              "Tag penutup selalu diawali garis miring. Kalau tag penutup lupa ditulis, browser menebak sendiri di mana elemen berakhir, dan hasilnya sering berantakan. Biasakan menutup setiap elemen yang kamu buka.",
+            ],
+          },
+          {
+            heading: "Atribut memberi informasi tambahan",
+            paragraphs: [
+              'Atribut ditulis di dalam tag pembuka dengan format nama sama dengan nilai di dalam tanda kutip. Contohnya pada <a href="/learn">, href adalah atribut yang memberi tahu link ini menuju ke mana.',
+              "Satu tag bisa punya beberapa atribut sekaligus. Atribut yang paling sering kamu pakai di awal adalah href untuk link, src dan alt untuk gambar, serta id dan class untuk memberi penanda pada elemen.",
+            ],
+          },
+          {
+            heading: "Elemen kosong",
+            paragraphs: [
+              "Tidak semua elemen punya isi. Elemen seperti img, br, dan hr disebut elemen kosong: mereka tidak membungkus konten sehingga tidak butuh tag penutup.",
+              "Untuk gambar, atribut src wajib ada karena di sanalah alamat file gambarnya. Atribut alt juga penting: ia menjadi teks pengganti bila gambar gagal dimuat, dan dibaca oleh pembaca layar untuk pengguna tunanetra.",
+            ],
+          },
+        ],
+        example: {
+          language: "html",
+          code: `<a href="/learn">Lanjut Belajar</a>
+<img src="/favicon.ico" alt="Ikon Codexa">`,
+          note: "Link di atas menuju halaman belajar, dan gambar memakai ikon situs ini sendiri. Coba arahkan kursor ke link lalu periksa alamat tujuannya di pojok browser.",
+        },
+        exercise: {
+          language: "html",
+          instructions:
+            "Buat sebuah link ke /learn dengan teks Lanjut Belajar dan sebuah gambar dengan atribut alt yang menjelaskan isi gambar.",
+          starterCode: "<!-- Buat link dan gambar di sini -->\n",
+          expectedOutput:
+            "Halaman menampilkan link Lanjut Belajar dan sebuah gambar.",
+          checks: [
+            {
+              label: "Ada tag link dengan href",
+              kind: "code",
+              needle: "<a href=",
+            },
+            {
+              label: "Link berisi teks Lanjut Belajar",
+              kind: "text",
+              needle: "Lanjut Belajar",
+            },
+            {
+              label: "Ada atribut alt pada gambar",
+              kind: "code",
+              needle: "alt=",
+            },
+          ],
+        },
+        quiz: [
+          {
+            question: 'Bagian mana dari <a href="/learn">Belajar</a> yang disebut atribut?',
+            options: ['href="/learn"', "<a>", "Belajar", "</a>"],
+            answer: 0,
+            explanation:
+              "Atribut adalah pasangan nama dan nilai di dalam tag pembuka, di sini href dengan nilai /learn.",
+          },
+          {
+            question: "Kenapa atribut alt penting pada tag img?",
+            options: [
+              "Agar gambar punya teks pengganti bila gagal dimuat dan terbaca pembaca layar",
+              "Agar gambar tampil lebih besar",
+              "Agar gambar berubah warna",
+              "Agar gambar tersimpan otomatis",
+            ],
+            answer: 0,
+            explanation:
+              "Alt menjadi teks pengganti saat gambar tidak bisa dimuat dan dibaca oleh pembaca layar.",
+          },
+          {
+            question: "Mana yang termasuk elemen kosong?",
+            options: ["<img>", "<p>", "<div>", "<a>"],
+            answer: 0,
+            explanation:
+              "img tidak punya tag penutup karena tidak membungkus konten.",
+          },
+        ],
       },
       {
         id: "heading-dan-paragraf",

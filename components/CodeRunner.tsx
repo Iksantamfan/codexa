@@ -1,0 +1,239 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import type { LessonExercise } from "@/lib/curriculum";
+
+/**
+ * Editor latihan: tulis kode, tekan Jalankan, lihat preview dan hasil cek.
+ * Preview dirender di iframe dengan sandbox allow-scripts (tanpa
+ * allow-same-origin), jadi kode latihan tidak bisa menyentuh halaman
+ * Codexa. Cek teks dibaca lewat DOMParser di dokumen terpisah, bukan
+ * lewat iframe, supaya sandbox tetap ketat.
+ */
+
+const LANGUAGE_LABEL: Record<string, string> = {
+  html: "HTML",
+  css: "CSS",
+  javascript: "JavaScript",
+};
+
+function buildSrcDoc(code: string, language: string): string {
+  if (language === "css") {
+    return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33} ${code}</style></head><body><h1>Judul contoh</h1><p>Ini paragraf contoh untuk melihat hasil CSS kamu.</p><a href="#">Contoh link</a></body></html>`;
+  }
+  if (language === "javascript") {
+    const safe = code.replace(/<\/script/gi, "<\\/script");
+    return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:ui-monospace,monospace;padding:16px;color:#221d33;background:#fff}pre{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}</style></head><body><pre id="out"></pre><script>
+const out = document.getElementById('out');
+['log','error','warn'].forEach(function(m){ const orig = console[m]; console[m] = function(){ const args = Array.prototype.slice.call(arguments).map(function(a){ try { return typeof a === 'object' ? JSON.stringify(a) : String(a); } catch(e){ return String(a); } }); out.textContent += args.join(' ') + '\\n'; if (orig) orig.apply(console, arguments); }; });
+window.onerror = function(msg){ out.textContent += 'Error: ' + msg + '\\n'; };
+try {
+${safe}
+} catch (e) { out.textContent += 'Error: ' + e.message + '\\n'; }
+</script></body></html>`;
+  }
+  if (/<!doctype|<html/i.test(code)) return code;
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33}</style></head><body>${code}</body></html>`;
+}
+
+function renderedText(code: string, language: string): string {
+  try {
+    const doc = new DOMParser().parseFromString(
+      buildSrcDoc(code, language),
+      "text/html",
+    );
+    return doc.body ? doc.body.innerText : "";
+  } catch {
+    return "";
+  }
+}
+
+type CheckResult = { label: string; passed: boolean };
+
+export default function CodeRunner({
+  exercise,
+  lessonKey,
+  onExerciseDone,
+}: {
+  exercise: LessonExercise;
+  lessonKey: string;
+  onExerciseDone?: (allPassed: boolean) => void;
+}) {
+  const draftKey = `codexa-draft-${lessonKey}`;
+  const doneKey = `codexa-exercise-done-${lessonKey}`;
+  const [code, setCode] = useState(exercise.starterCode);
+  const [srcDoc, setSrcDoc] = useState<string | null>(null);
+  const [checks, setChecks] = useState<CheckResult[] | null>(null);
+  const [loaded, setLoaded] = useState(false);
+  const [restored, setRestored] = useState(false);
+  const doneRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(draftKey);
+      if (saved !== null) setCode(saved);
+      if (window.localStorage.getItem(doneKey) === "1") {
+        doneRef.current = true;
+        onExerciseDone?.(true);
+      }
+    } catch {
+      // Penyimpanan tidak tersedia, pakai starter code.
+    }
+    setRestored(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!restored) return;
+    try {
+      window.localStorage.setItem(draftKey, code);
+    } catch {
+      // Abaikan, draft sesi ini tetap tampil.
+    }
+  }, [code, draftKey, restored]);
+
+  const run = () => {
+    const text = renderedText(code, exercise.language);
+    const results: CheckResult[] = exercise.checks.map((check) => ({
+      label: check.label,
+      passed:
+        check.kind === "code"
+          ? code.includes(check.needle)
+          : text.includes(check.needle),
+    }));
+    setChecks(results);
+    setSrcDoc(buildSrcDoc(code, exercise.language));
+    setLoaded(false);
+    const allPassed = results.length > 0 && results.every((r) => r.passed);
+    doneRef.current = allPassed;
+    try {
+      if (allPassed) {
+        window.localStorage.setItem(doneKey, "1");
+      } else {
+        window.localStorage.removeItem(doneKey);
+      }
+    } catch {
+      // Abaikan.
+    }
+    onExerciseDone?.(allPassed);
+  };
+
+  const reset = () => {
+    setCode(exercise.starterCode);
+    setSrcDoc(null);
+    setChecks(null);
+    doneRef.current = false;
+    try {
+      window.localStorage.removeItem(draftKey);
+      window.localStorage.removeItem(doneKey);
+    } catch {
+      // Abaikan.
+    }
+    onExerciseDone?.(false);
+  };
+
+  const allPassed = checks !== null && checks.length > 0 && checks.every((c) => c.passed);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="sheen-dark overflow-hidden rounded-2xl bg-[#211d33]">
+        <div className="flex flex-wrap items-center gap-2 border-b border-white/10 px-4 py-2.5">
+          <span
+            className="h-2 w-2 rounded-full bg-accent"
+            aria-hidden="true"
+          />
+          <span className="font-mono text-xs text-white/70">
+            Editor, {LANGUAGE_LABEL[exercise.language] ?? exercise.language}
+          </span>
+          <span className="flex-1" />
+          <button
+            type="button"
+            onClick={reset}
+            className="rounded-md px-2 py-1 text-xs font-medium text-white/70 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            Reset kode
+          </button>
+          <button
+            type="button"
+            onClick={run}
+            className="rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-accent-strong"
+          >
+            Jalankan
+          </button>
+        </div>
+        <label htmlFor={`editor-${lessonKey}`} className="sr-only">
+          Editor kode latihan
+        </label>
+        <textarea
+          id={`editor-${lessonKey}`}
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoCorrect="off"
+          className="block min-h-56 w-full resize-y bg-transparent px-4 py-3.5 font-mono text-[13px] leading-relaxed text-white/85 outline-none placeholder:text-white/40"
+          placeholder="Tulis kodemu di sini"
+        />
+      </div>
+
+      <div>
+        <p className="text-xs font-semibold text-muted">Preview</p>
+        {srcDoc === null ? (
+          <p className="mt-2 rounded-card border border-dashed border-line-strong bg-surface px-4 py-6 text-center text-sm text-muted">
+            Tekan Jalankan untuk melihat hasil kodemu di sini.
+          </p>
+        ) : (
+          <iframe
+            title="Preview hasil kode"
+            sandbox="allow-scripts"
+            srcDoc={srcDoc}
+            onLoad={() => setLoaded(true)}
+            className="mt-2 h-56 w-full rounded-card border border-line bg-white"
+          />
+        )}
+        {srcDoc !== null && !loaded ? (
+          <p className="mt-2 text-xs text-muted">Memuat preview, sebentar.</p>
+        ) : null}
+      </div>
+
+      {checks !== null ? (
+        <div>
+          <p className="text-xs font-semibold text-muted">Hasil cek</p>
+          {allPassed ? (
+            <p className="mt-2 rounded-lg bg-accent-soft px-3 py-2 text-sm font-medium text-accent-ink">
+              Semua cek lolos, bagus. Lanjutkan ke kuis di bawah.
+            </p>
+          ) : (
+            <p className="mt-2 text-sm text-muted">
+              {exercise.expectedOutput}
+            </p>
+          )}
+          <ul className="mt-2 space-y-2">
+            {checks.map((check) => (
+              <li key={check.label} className="flex items-start gap-2.5 text-sm leading-relaxed">
+                <span
+                  className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                    check.passed
+                      ? "bg-accent-soft text-accent-ink"
+                      : "bg-danger-soft text-danger"
+                  }`}
+                  aria-hidden="true"
+                >
+                  {check.passed ? "✓" : "✕"}
+                </span>
+                <span className={check.passed ? "text-ink" : "text-ink-soft"}>
+                  {check.label}
+                  <span className="sr-only">
+                    {check.passed ? " (lolos)" : " (belum lolos)"}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <p className="text-sm text-muted">{exercise.expectedOutput}</p>
+      )}
+    </div>
+  );
+}

@@ -1,14 +1,34 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { useProgress } from "@/components/ProgressProvider";
 import { Badge, Card } from "@/components/ui";
+import CodeBlock from "@/components/CodeBlock";
+import CodeRunner from "@/components/CodeRunner";
+import KnowledgeCheck from "@/components/KnowledgeCheck";
 import {
   nextLessonAfter,
   prevLessonBefore,
   type Lesson,
   type Path,
 } from "@/lib/curriculum";
+import { XP_PER_LESSON } from "@/lib/progress";
+import { loadQuizLocal } from "@/lib/quiz-progress";
+
+/**
+ * Halaman pelajaran split-view (master prompt bagian 6).
+ * Panel kiri: penjelasan, tujuan, contoh, instruksi latihan.
+ * Panel kanan: editor kode dengan tombol Jalankan, preview, dan cek.
+ * Di bawah: kuis pemahaman, lalu kartu penyelesaian.
+ * Di HP kedua panel menumpuk, materi dulu baru editor.
+ */
+
+const EXAMPLE_FILENAME: Record<string, string> = {
+  html: "contoh.html",
+  css: "contoh.css",
+  javascript: "contoh.js",
+};
 
 export default function LessonContent({
   path,
@@ -21,6 +41,27 @@ export default function LessonContent({
   const done = isDone(path.id, lesson.id);
   const next = nextLessonAfter(path.id, lesson.id);
   const prev = prevLessonBefore(path.id, lesson.id);
+  const lessonKey = `${path.id}/${lesson.id}`;
+  const hasContent = Boolean(
+    lesson.body || lesson.example || lesson.exercise || lesson.quiz,
+  );
+  const [exerciseDone, setExerciseDone] = useState(false);
+  const [quizScore, setQuizScore] = useState<{
+    score: number;
+    total: number;
+  } | null>(null);
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(`codexa-exercise-done-${lessonKey}`) === "1") {
+        setExerciseDone(true);
+      }
+    } catch {
+      // Abaikan.
+    }
+    const prevQuiz = loadQuizLocal(path.id, lesson.id);
+    if (prevQuiz) setQuizScore({ score: prevQuiz.score, total: prevQuiz.total });
+  }, [lessonKey, path.id, lesson.id]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -58,26 +99,161 @@ export default function LessonContent({
         </ul>
       </Card>
 
-      <Card className="border-dashed p-5 sm:p-6">
-        <h2 className="text-base font-semibold text-ink">Materi interaktif</h2>
-        <p className="mt-2 text-sm leading-relaxed text-muted">
-          Penjelasan lengkap, contoh kode, editor dengan live preview, dan
-          latihan untuk pelajaran ini hadir di Fase 2. Untuk sekarang kamu
-          bisa menandai pelajaran ini selesai setelah membaca tujuannya, atau
-          kembali nanti saat materi interaktif sudah tersedia.
-        </p>
-        <button
-          type="button"
-          onClick={() => toggleLesson(path.id, lesson.id)}
-          className={`mt-4 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
-            done
-              ? "border border-line bg-surface text-ink hover:border-line-strong"
-              : "bg-accent text-white hover:bg-accent-strong"
-          }`}
-        >
-          {done ? "Batalkan tanda selesai" : "Tandai selesai"}
-        </button>
-      </Card>
+      {hasContent ? (
+        <>
+          <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
+            <div className="flex min-w-0 flex-col gap-8">
+              {lesson.body?.map((section) => (
+                <section key={section.heading}>
+                  <h2 className="text-lg font-bold tracking-tight text-ink">
+                    {section.heading}
+                  </h2>
+                  {section.paragraphs.map((paragraph) => (
+                    <p
+                      key={paragraph.slice(0, 32)}
+                      className="mt-2.5 text-sm leading-relaxed text-ink-soft sm:text-base"
+                    >
+                      {paragraph}
+                    </p>
+                  ))}
+                </section>
+              ))}
+
+              {lesson.example ? (
+                <section>
+                  <h2 className="text-lg font-bold tracking-tight text-ink">Contoh</h2>
+                  <div className="mt-3">
+                    <CodeBlock
+                      language={lesson.example.language}
+                      code={lesson.example.code}
+                      filename={EXAMPLE_FILENAME[lesson.example.language]}
+                    />
+                  </div>
+                  {lesson.example.note ? (
+                    <p className="mt-2.5 text-sm leading-relaxed text-muted">
+                      {lesson.example.note}
+                    </p>
+                  ) : null}
+                </section>
+              ) : null}
+
+              {lesson.exercise ? (
+                <section>
+                  <h2 className="text-lg font-bold tracking-tight text-ink">Latihan</h2>
+                  <p className="mt-2.5 text-sm leading-relaxed text-ink-soft sm:text-base">
+                    {lesson.exercise.instructions}
+                  </p>
+                  <p className="mt-2 text-sm leading-relaxed text-muted">
+                    Hasil yang diharapkan: {lesson.exercise.expectedOutput}
+                  </p>
+                </section>
+              ) : null}
+            </div>
+
+            {lesson.exercise ? (
+              <div className="min-w-0 lg:sticky lg:top-6">
+                <h2 className="text-lg font-bold tracking-tight text-ink">
+                  Coba sendiri
+                </h2>
+                <p className="mt-1 text-sm text-muted">
+                  Ubah kodenya, tekan Jalankan, lihat hasilnya langsung.
+                </p>
+                <div className="mt-3">
+                  <CodeRunner
+                    exercise={lesson.exercise}
+                    lessonKey={lessonKey}
+                    onExerciseDone={setExerciseDone}
+                  />
+                </div>
+              </div>
+            ) : null}
+          </div>
+
+          {lesson.quiz ? (
+            <KnowledgeCheck
+              quiz={lesson.quiz}
+              pathId={path.id}
+              lessonId={lesson.id}
+              onQuizDone={(score, total) => setQuizScore({ score, total })}
+            />
+          ) : null}
+
+          <Card className="p-5 sm:p-6">
+            <h2 className="text-base font-semibold text-ink">Selesaikan pelajaran ini</h2>
+            <ul className="mt-3 space-y-2 text-sm leading-relaxed text-ink-soft">
+              {lesson.exercise ? (
+                <li className="flex items-start gap-2.5">
+                  <span
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                      exerciseDone
+                        ? "bg-accent-soft text-accent-ink"
+                        : "bg-surface-soft text-muted"
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {exerciseDone ? "✓" : "·"}
+                  </span>
+                  Latihan: {exerciseDone ? "semua cek lolos" : "belum selesai"}
+                </li>
+              ) : null}
+              {lesson.quiz ? (
+                <li className="flex items-start gap-2.5">
+                  <span
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                      quizScore
+                        ? "bg-accent-soft text-accent-ink"
+                        : "bg-surface-soft text-muted"
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {quizScore ? "✓" : "·"}
+                  </span>
+                  Kuis:{" "}
+                  {quizScore
+                    ? `${quizScore.score} dari ${quizScore.total} benar`
+                    : "belum dijawab"}
+                </li>
+              ) : null}
+            </ul>
+            <p className="mt-3 text-sm leading-relaxed text-muted">
+              Menandai selesai memberi {XP_PER_LESSON} XP dan mencatat progresmu
+              ke akun, jadi tetap tersimpan saat ganti perangkat.
+            </p>
+            <button
+              type="button"
+              onClick={() => toggleLesson(path.id, lesson.id)}
+              className={`mt-4 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
+                done
+                  ? "border border-line bg-surface text-ink hover:border-line-strong"
+                  : "bg-accent text-white hover:bg-accent-strong"
+              }`}
+            >
+              {done ? "Batalkan tanda selesai" : "Tandai selesai"}
+            </button>
+          </Card>
+        </>
+      ) : (
+        <Card className="border-dashed p-5 sm:p-6">
+          <h2 className="text-base font-semibold text-ink">Materi lengkap</h2>
+          <p className="mt-2 text-sm leading-relaxed text-muted">
+            Materi lengkap pelajaran ini sedang ditulis dan hadir bertahap.
+            Untuk sekarang kamu bisa menandai pelajaran ini selesai setelah
+            membaca tujuannya, atau kembali nanti saat materi lengkap sudah
+            tersedia.
+          </p>
+          <button
+            type="button"
+            onClick={() => toggleLesson(path.id, lesson.id)}
+            className={`mt-4 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors ${
+              done
+                ? "border border-line bg-surface text-ink hover:border-line-strong"
+                : "bg-accent text-white hover:bg-accent-strong"
+            }`}
+          >
+            {done ? "Batalkan tanda selesai" : "Tandai selesai"}
+          </button>
+        </Card>
+      )}
 
       <nav className="grid gap-3 sm:grid-cols-2" aria-label="Navigasi pelajaran">
         {prev ? (
