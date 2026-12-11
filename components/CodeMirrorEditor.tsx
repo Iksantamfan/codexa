@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { WorkspaceLanguage } from "@/lib/workspace";
+import SymbolToolbar from "./SymbolToolbar";
 
 /**
  * Editor CodeMirror 6 untuk workspace.
@@ -33,6 +34,14 @@ export default function CodeMirrorEditor({
   const viewRef = useRef<import("@codemirror/view").EditorView | null>(null);
   const langCompartmentRef =
     useRef<import("@codemirror/state").Compartment | null>(null);
+  // API CodeMirror yang dipakai toolbar simbol, disimpan saat modul
+  // dimuat dinamis supaya handler bisa memakainya tanpa import ulang.
+  const cmRef = useRef<{
+    EditorSelection: typeof import("@codemirror/state").EditorSelection;
+    undo: typeof import("@codemirror/commands").undo;
+    redo: typeof import("@codemirror/commands").redo;
+  } | null>(null);
+  const [editorReady, setEditorReady] = useState(false);
   const onChangeRef = useRef(onChange);
   const readyRef = useRef(false);
   const contentRef = useRef(initialContent);
@@ -47,9 +56,9 @@ export default function CodeMirrorEditor({
 
     async function setup() {
       const [
-        { EditorState, Compartment },
+        { EditorState, Compartment, EditorSelection },
         { EditorView, keymap, lineNumbers, highlightActiveLineGutter, highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor, highlightActiveLine },
-        { defaultKeymap, history, historyKeymap, indentWithTab },
+        { defaultKeymap, history, historyKeymap, indentWithTab, undo, redo },
         { bracketMatching, foldGutter, indentOnInput, syntaxHighlighting, defaultHighlightStyle },
         { closeBrackets, autocompletion },
         { highlightSelectionMatches },
@@ -70,6 +79,8 @@ export default function CodeMirrorEditor({
         import("@codemirror/theme-one-dark"),
       ]);
       if (cancelled || !hostRef.current) return;
+
+      cmRef.current = { EditorSelection, undo, redo };
 
       const langCompartment = new Compartment();
       langCompartmentRef.current = langCompartment;
@@ -119,12 +130,15 @@ export default function CodeMirrorEditor({
       view = new EditorView({ state, parent: hostRef.current });
       viewRef.current = view;
       readyRef.current = true;
+      setEditorReady(true);
     }
 
     setup();
     return () => {
       cancelled = true;
       readyRef.current = false;
+      cmRef.current = null;
+      setEditorReady(false);
       view?.destroy();
       viewRef.current = null;
     };
@@ -160,6 +174,60 @@ export default function CodeMirrorEditor({
     });
   }, [language, fileId]);
 
+  // Toolbar simbol: sisip di posisi kursor lewat dispatch CodeMirror.
+  // Perubahan lewat sini tetap memicu updateListener, jadi autosave
+  // dan live preview berjalan seperti mengetik biasa.
+  const insertAtCursor = (text: string, cursorOffset?: number) => {
+    const view = viewRef.current;
+    const cm = cmRef.current;
+    if (!view || !cm) return;
+    const { from, to } = view.state.selection.main;
+    view.dispatch({
+      changes: { from, to, insert: text },
+      selection: cm.EditorSelection.cursor(from + (cursorOffset ?? text.length)),
+      scrollIntoView: true,
+    });
+    view.focus();
+  };
+
+  const insertPair = (open: string, close: string) => {
+    const view = viewRef.current;
+    const cm = cmRef.current;
+    if (!view || !cm) return;
+    const { from, to } = view.state.selection.main;
+    // Kalau ada teks yang dipilih, bungkus dengan pasangan, bukan
+    // menggantinya.
+    if (from !== to) {
+      const selected = view.state.doc.sliceString(from, to);
+      view.dispatch({
+        changes: { from, to, insert: open + selected + close },
+        selection: cm.EditorSelection.cursor(
+          to + open.length + close.length,
+        ),
+        scrollIntoView: true,
+      });
+      view.focus();
+      return;
+    }
+    insertAtCursor(open + close, open.length);
+  };
+
+  const handleUndo = () => {
+    const view = viewRef.current;
+    const cm = cmRef.current;
+    if (!view || !cm) return;
+    cm.undo(view);
+    view.focus();
+  };
+
+  const handleRedo = () => {
+    const view = viewRef.current;
+    const cm = cmRef.current;
+    if (!view || !cm) return;
+    cm.redo(view);
+    view.focus();
+  };
+
   return (
     <div className="flex h-full flex-col overflow-hidden bg-[#211d33]">
       <div className="flex items-center gap-2 border-b border-white/10 px-4 py-2">
@@ -168,6 +236,13 @@ export default function CodeMirrorEditor({
           {fileName} · {LANGUAGE_LABEL[language]}
         </span>
       </div>
+      <SymbolToolbar
+        disabled={!editorReady}
+        onInsert={(text) => insertAtCursor(text)}
+        onInsertPair={insertPair}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+      />
       <div ref={hostRef} className="min-h-0 flex-1 overflow-hidden" />
     </div>
   );

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { LessonExercise } from "@/lib/curriculum";
+import SymbolToolbar from "./SymbolToolbar";
 
 /**
  * Editor latihan: tulis kode, tekan Jalankan, lihat preview dan hasil cek.
@@ -67,6 +68,8 @@ export default function CodeRunner({
   const [loaded, setLoaded] = useState(false);
   const [restored, setRestored] = useState(false);
   const doneRef = useRef(false);
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const pendingSelectionRef = useRef<number | null>(null);
 
   // Muat draft tersimpan setelah mount, bukan saat render awal, supaya
   // HTML server dan hasil hydrate pertama tetap sama.
@@ -95,6 +98,89 @@ export default function CodeRunner({
       // Abaikan, draft sesi ini tetap tampil.
     }
   }, [code, draftKey, restored]);
+
+  // Terapkan posisi kursor yang diminta toolbar setelah React merender
+  // nilai baru (berlaku untuk jalur execCommand dan jalur manual).
+  useEffect(() => {
+    const ta = textareaRef.current;
+    if (ta && pendingSelectionRef.current !== null) {
+      ta.setSelectionRange(
+        pendingSelectionRef.current,
+        pendingSelectionRef.current,
+      );
+      pendingSelectionRef.current = null;
+    }
+  }, [code]);
+
+  // Toolbar simbol: sisip di posisi kursor textarea. execCommand menjaga
+  // riwayat undo bawaan browser; kalau tidak tersedia, sisip manual
+  // lewat state.
+  const insertSymbol = (text: string, cursorOffset?: number) => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    ta.focus();
+    const offset = cursorOffset ?? text.length;
+    if (
+      typeof document.execCommand === "function" &&
+      document.execCommand("insertText", false, text)
+    ) {
+      pendingSelectionRef.current =
+        (ta.selectionStart ?? 0) - (text.length - offset);
+      return;
+    }
+    const start = ta.selectionStart ?? ta.value.length;
+    const end = ta.selectionEnd ?? ta.value.length;
+    pendingSelectionRef.current = start + offset;
+    setCode(ta.value.slice(0, start) + text + ta.value.slice(end));
+  };
+
+  const insertPair = (open: string, close: string) => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    const start = ta.selectionStart ?? 0;
+    const end = ta.selectionEnd ?? 0;
+    // Kalau ada teks yang dipilih, bungkus dengan pasangan.
+    if (start !== end) {
+      const selected = ta.value.slice(start, end);
+      ta.focus();
+      if (
+        typeof document.execCommand === "function" &&
+        document.execCommand("insertText", false, open + selected + close)
+      ) {
+        pendingSelectionRef.current = ta.selectionStart ?? 0;
+        return;
+      }
+      pendingSelectionRef.current =
+        start + open.length + selected.length + close.length;
+      setCode(
+        ta.value.slice(0, start) +
+          open +
+          selected +
+          close +
+          ta.value.slice(end),
+      );
+      return;
+    }
+    insertSymbol(open + close, open.length);
+  };
+
+  const handleUndo = () => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    ta.focus();
+    if (typeof document.execCommand === "function") {
+      document.execCommand("undo");
+    }
+  };
+
+  const handleRedo = () => {
+    const ta = textareaRef.current;
+    if (!ta) return;
+    ta.focus();
+    if (typeof document.execCommand === "function") {
+      document.execCommand("redo");
+    }
+  };
 
   const run = () => {
     const text = renderedText(code, exercise.language);
@@ -168,8 +254,15 @@ export default function CodeRunner({
         <label htmlFor={`editor-${lessonKey}`} className="sr-only">
           Editor kode latihan
         </label>
+        <SymbolToolbar
+          onInsert={(text) => insertSymbol(text)}
+          onInsertPair={insertPair}
+          onUndo={handleUndo}
+          onRedo={handleRedo}
+        />
         <textarea
           id={`editor-${lessonKey}`}
+          ref={textareaRef}
           value={code}
           onChange={(e) => setCode(e.target.value)}
           spellCheck={false}
