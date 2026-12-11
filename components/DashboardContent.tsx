@@ -16,6 +16,7 @@ import {
 } from "@/lib/progress";
 import { evaluateDailyGoal, MAX_DAILY_GOAL, MIN_DAILY_GOAL } from "@/lib/daily-goal";
 import MiniJamCard from "@/components/MiniJamCard";
+import ReviewCard from "@/components/ReviewCard";
 import { PATHS, PROJECTS, getLesson, totalLessons, type Path } from "@/lib/curriculum";
 
 function todayLabel(date: Date): string {
@@ -680,6 +681,8 @@ export default function DashboardContent({ userName }: { userName: string }) {
           </Card>
 
           <MiniJamCard variant="compact" />
+
+          <ReviewCard />
 
           <section>
             <SectionTitle title="Akses cepat" />

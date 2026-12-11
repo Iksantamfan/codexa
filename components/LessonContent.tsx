@@ -19,6 +19,11 @@ import {
 import { XP_PER_LESSON } from "@/lib/progress";
 import { loadQuizLocal } from "@/lib/quiz-progress";
 import {
+  recordExerciseFailNow,
+  recordExercisePassNow,
+  recordQuizWrongNow,
+} from "@/lib/review";
+import {
   registerOneHandActions,
   unregisterOneHandActions,
 } from "@/lib/one-hand";
@@ -234,6 +239,13 @@ export default function LessonContent({
                     exercise={lesson.exercise}
                     lessonKey={lessonKey}
                     onExerciseDone={setExerciseDone}
+                    onRunResult={(passed) => {
+                      if (passed) {
+                        recordExercisePassNow(lessonKey);
+                      } else {
+                        recordExerciseFailNow(lessonKey);
+                      }
+                    }}
                     example={lesson.example}
                   />
                 </div>
@@ -255,6 +267,9 @@ export default function LessonContent({
               pathId={path.id}
               lessonId={lesson.id}
               onQuizDone={(score, total) => setQuizScore({ score, total })}
+              onQuestionChecked={(qi, correct) => {
+                if (!correct) recordQuizWrongNow(lessonKey, qi);
+              }}
             />
           ) : null}
 

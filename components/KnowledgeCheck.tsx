@@ -16,11 +16,14 @@ export default function KnowledgeCheck({
   pathId,
   lessonId,
   onQuizDone,
+  onQuestionChecked,
 }: {
   quiz: QuizQuestion[];
   pathId: string;
   lessonId: string;
   onQuizDone?: (score: number, total: number) => void;
+  /** Dipanggil tiap soal pertama kali diperiksa, untuk pencatatan ulang. */
+  onQuestionChecked?: (index: number, correct: boolean) => void;
 }) {
   const [selected, setSelected] = useState<(number | null)[]>(
     () => quiz.map(() => null),
@@ -66,6 +69,7 @@ export default function KnowledgeCheck({
   const checkQuestion = (index: number) => {
     if (selected[index] === null || checked[index]) return;
     setChecked((prev) => prev.map((c, i) => (i === index ? true : c)));
+    onQuestionChecked?.(index, selected[index] === quiz[index].answer);
   };
 
   const retryQuestion = (index: number) => {
@@ -167,6 +171,12 @@ export default function KnowledgeCheck({
                 <p className="mt-1 text-sm leading-relaxed text-ink-soft">
                   {question.explanation}
                 </p>
+                {!isCorrect ? (
+                  <p className="mt-1 text-xs leading-relaxed text-muted">
+                    Soal ini masuk daftar ulang, muncul lagi besok di
+                    dashboard.
+                  </p>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => retryQuestion(qi)}

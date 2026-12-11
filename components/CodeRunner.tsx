@@ -145,11 +145,14 @@ export default function CodeRunner({
   exercise,
   lessonKey,
   onExerciseDone,
+  onRunResult,
   example,
 }: {
   exercise: LessonExercise;
   lessonKey: string;
   onExerciseDone?: (allPassed: boolean) => void;
+  /** Hasil tiap kali Jalankan ditekan. Tidak dipanggil saat reset. */
+  onRunResult?: (allPassed: boolean) => void;
   example?: LessonExample;
 }) {
   const draftKey = `codexa-draft-${lessonKey}`;
@@ -491,6 +494,7 @@ export default function CodeRunner({
       // Abaikan.
     }
     onExerciseDone?.(allPassed);
+    onRunResult?.(allPassed);
   };
 
   // Mode Satu Tangan: daftarkan tombol Jalankan ke bilah bawah.
