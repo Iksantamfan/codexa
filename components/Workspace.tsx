@@ -1,0 +1,866 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import CodeMirrorEditor from "./CodeMirrorEditor";
+import WorkspaceTerminal from "./WorkspaceTerminal";
+import {
+  buildPreviewDoc,
+  isValidFileName,
+  languageFromName,
+  loadLocalFiles,
+  newFileId,
+  saveLocalFiles,
+  starterFiles,
+} from "@/lib/workspace";
+import type { ConsoleLine, WorkspaceFile } from "@/lib/workspace";
+import {
+  deleteRemoteFile,
+  getWorkspaceUserId,
+  loadRemoteFiles,
+  upsertRemoteFile,
+} from "@/lib/workspace-sync";
+
+type MobileView = "file" | "editor" | "preview" | "terminal";
+type BottomTab = "terminal" | "console";
+type SaveState = "memuat" | "tersimpan" | "menyimpan" | "lokal";
+
+const LANG_DOT: Record<string, string> = {
+  html: "bg-chip-html",
+  css: "bg-chip-css",
+  javascript: "bg-chip-js",
+};
+
+const clamp = (v: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, v));
+
+let consoleId = 0;
+
+export default function Workspace() {
+  const [files, setFiles] = useState<WorkspaceFile[] | null>(null);
+  const [openIds, setOpenIds] = useState<string[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<SaveState>("memuat");
+  const [saveTime, setSaveTime] = useState<string>("");
+  const [syncNote, setSyncNote] = useState<string>("");
+  const [consoleLines, setConsoleLines] = useState<ConsoleLine[]>([]);
+  const [mobileView, setMobileView] = useState<MobileView>("editor");
+  const [bottomTab, setBottomTab] = useState<BottomTab>("terminal");
+  const [explorerWidth, setExplorerWidth] = useState(220);
+  const [previewWidth, setPreviewWidth] = useState(380);
+  const [terminalHeight, setTerminalHeight] = useState(220);
+  const [previewDoc, setPreviewDoc] = useState("");
+  const [previewNote, setPreviewNote] = useState<string | null>(null);
+  const [previewNonce, setPreviewNonce] = useState(0);
+
+  const [newName, setNewName] = useState("");
+  const [showNewForm, setShowNewForm] = useState(false);
+  const [nameError, setNameError] = useState("");
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
+
+  const userIdRef = useRef<string | null>(null);
+  const loadedRef = useRef(false);
+  const [isDesktop, setIsDesktop] = useState(false);
+
+  // Satu layout saja yang terpasang: editor dan terminal membuat
+  // instance eksternal (CodeMirror, xterm) yang tidak boleh ganda.
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const update = () => setIsDesktop(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
+  const explorerWidthRef = useRef(explorerWidth);
+  const previewWidthRef = useRef(previewWidth);
+  const terminalHeightRef = useRef(terminalHeight);
+  useEffect(() => {
+    explorerWidthRef.current = explorerWidth;
+    previewWidthRef.current = previewWidth;
+    terminalHeightRef.current = terminalHeight;
+  });
+
+  const activeFile = useMemo(
+    () => files?.find((f) => f.id === activeId) ?? null,
+    [files, activeId],
+  );
+
+  // Muat file: lokal dulu, lalu sinkronkan dengan Supabase kalau masuk.
+  useEffect(() => {
+    let cancelled = false;
+    async function init() {
+      const local = loadLocalFiles() ?? starterFiles();
+      const uid = await getWorkspaceUserId();
+      if (cancelled) return;
+      userIdRef.current = uid;
+      if (!uid) {
+        setFiles(local);
+        setOpenIds(local.map((f) => f.id));
+        setActiveId(local[0]?.id ?? null);
+        setSyncNote("Masuk untuk menyimpan file di semua perangkat.");
+        setSaveState("lokal");
+        loadedRef.current = true;
+        return;
+      }
+      const remote = await loadRemoteFiles(uid);
+      if (cancelled) return;
+      if (remote === null) {
+        setFiles(local);
+        setSyncNote("Sinkronisasi gagal, file hanya tersimpan di perangkat ini.");
+      } else if (remote.length === 0) {
+        setFiles(local);
+        await Promise.all(local.map((f) => upsertRemoteFile(uid, f)));
+        setSyncNote("Tersimpan di akun kamu, bisa dibuka di perangkat lain.");
+      } else {
+        setFiles(remote);
+        saveLocalFiles(remote);
+        setSyncNote("Dimuat dari akun kamu.");
+      }
+      const list = remote && remote.length > 0 ? remote : local;
+      setOpenIds(list.map((f) => f.id));
+      setActiveId(list[0]?.id ?? null);
+      setSaveState("tersimpan");
+      loadedRef.current = true;
+    }
+    init();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // Autosave: localStorage selalu, Supabase kalau masuk (debounce 700ms).
+  useEffect(() => {
+    if (!loadedRef.current || files === null) return;
+    setSaveState("menyimpan");
+    const timer = window.setTimeout(async () => {
+      saveLocalFiles(files);
+      const uid = userIdRef.current;
+      if (uid) {
+        await Promise.all(files.map((f) => upsertRemoteFile(uid, f)));
+      }
+      setSaveTime(
+        new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      );
+      setSaveState(uid ? "tersimpan" : "lokal");
+    }, 700);
+    return () => window.clearTimeout(timer);
+  }, [files]);
+
+  // Preview: bangun ulang 600ms setelah perubahan berhenti.
+  useEffect(() => {
+    if (files === null) return;
+    const timer = window.setTimeout(() => {
+      const { srcDoc, note } = buildPreviewDoc(files, activeFile);
+      setPreviewDoc(srcDoc);
+      setPreviewNote(note);
+    }, 600);
+    return () => window.clearTimeout(timer);
+  }, [files, activeFile, previewNonce]);
+
+  // Tangkap console.log / error dari iframe preview.
+  useEffect(() => {
+    const handler = (event: MessageEvent) => {
+      const data = event.data as
+        | { source?: string; type?: string; args?: string[] }
+        | null;
+      if (!data || data.source !== "codexa-preview") return;
+      const kind: ConsoleLine["kind"] =
+        data.type === "error"
+          ? "error"
+          : data.type === "warn"
+            ? "warn"
+            : data.type === "info"
+              ? "info"
+              : "log";
+      const text = (data.args ?? []).join(" ");
+      setConsoleLines((prev) => {
+        const next = [
+          ...prev,
+          { id: ++consoleId, kind, text },
+        ];
+        return next.slice(-100);
+      });
+    };
+    window.addEventListener("message", handler);
+    return () => window.removeEventListener("message", handler);
+  }, []);
+
+  const updateContent = useCallback((id: string, content: string) => {
+    setFiles((prev) =>
+      prev === null
+        ? prev
+        : prev.map((f) =>
+            f.id === id ? { ...f, content, updatedAt: Date.now() } : f,
+          ),
+    );
+  }, []);
+
+  const openFile = useCallback((id: string) => {
+    setOpenIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+    setActiveId(id);
+    setMobileView("editor");
+  }, []);
+
+  const closeTab = useCallback(
+    (id: string) => {
+      const next = openIds.filter((x) => x !== id);
+      setOpenIds(next);
+      if (activeId === id) {
+        setActiveId(next[next.length - 1] ?? null);
+      }
+    },
+    [activeId, openIds],
+  );
+
+  const createFile = useCallback(() => {
+    const name = newName.trim();
+    if (!isValidFileName(name)) {
+      setNameError("Nama harus diakhiri .html, .css, atau .js.");
+      return;
+    }
+    if (files?.some((f) => f.name.toLowerCase() === name.toLowerCase())) {
+      setNameError("File dengan nama itu sudah ada.");
+      return;
+    }
+    const language = languageFromName(name);
+    if (!language || !files) return;
+    const file: WorkspaceFile = {
+      id: newFileId(),
+      name,
+      language,
+      content: "",
+      updatedAt: Date.now(),
+    };
+    setFiles([...files, file]);
+    setOpenIds((prev) => [...prev, file.id]);
+    setActiveId(file.id);
+    setNewName("");
+    setNameError("");
+    setShowNewForm(false);
+    setMobileView("editor");
+  }, [newName, files]);
+
+  const applyRename = useCallback(() => {
+    if (!renamingId) return;
+    const name = renameValue.trim();
+    if (!isValidFileName(name)) {
+      setNameError("Nama harus diakhiri .html, .css, atau .js.");
+      return;
+    }
+    if (
+      files?.some(
+        (f) =>
+          f.id !== renamingId && f.name.toLowerCase() === name.toLowerCase(),
+      )
+    ) {
+      setNameError("File dengan nama itu sudah ada.");
+      return;
+    }
+    const language = languageFromName(name);
+    if (!language) return;
+    setFiles((prev) =>
+      prev === null
+        ? prev
+        : prev.map((f) =>
+            f.id === renamingId
+              ? { ...f, name, language, updatedAt: Date.now() }
+              : f,
+          ),
+    );
+    setRenamingId(null);
+    setNameError("");
+  }, [renamingId, renameValue, files]);
+
+  const deleteFile = useCallback(
+    (id: string) => {
+      const uid = userIdRef.current;
+      if (uid) void deleteRemoteFile(uid, id);
+      setFiles((prev) => (prev === null ? prev : prev.filter((f) => f.id !== id)));
+      const next = openIds.filter((x) => x !== id);
+      setOpenIds(next);
+      if (activeId === id) {
+        setActiveId(next[next.length - 1] ?? null);
+      }
+      setDeleteId(null);
+    },
+    [activeId, openIds],
+  );
+
+  const resetWorkspace = useCallback(() => {
+    const uid = userIdRef.current;
+    const starters = starterFiles();
+    if (uid && files) {
+      void Promise.all(files.map((f) => deleteRemoteFile(uid, f.id)));
+      void Promise.all(starters.map((f) => upsertRemoteFile(uid, f)));
+    }
+    setFiles(starters);
+    setOpenIds(starters.map((f) => f.id));
+    setActiveId(starters[0]?.id ?? null);
+    setConsoleLines([]);
+    setConfirmReset(false);
+  }, [files]);
+
+  const onDragStart = useCallback(
+    (
+      e: React.PointerEvent<HTMLDivElement>,
+      onDelta: (dx: number, dy: number) => void,
+    ) => {
+      e.preventDefault();
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const move = (ev: PointerEvent) =>
+        onDelta(ev.clientX - startX, ev.clientY - startY);
+      const up = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+      };
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", up);
+    },
+    [],
+  );
+
+  if (files === null) {
+    return (
+      <div className="flex flex-col gap-6">
+        <header>
+          <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            Workspace
+          </h1>
+          <p className="mt-1.5 text-sm text-muted">Memuat file kamu...</p>
+        </header>
+        <div className="h-96 animate-pulse rounded-card border border-line bg-surface" />
+      </div>
+    );
+  }
+
+  const saveLabel =
+    saveState === "menyimpan"
+      ? "Menyimpan..."
+      : saveState === "tersimpan"
+        ? `Tersimpan${saveTime ? ` ${saveTime}` : ""}`
+        : saveState === "lokal"
+          ? "Tersimpan di perangkat ini"
+          : "Memuat...";
+
+  const explorer = (
+    <div className="flex h-full flex-col overflow-hidden bg-surface">
+      <div className="flex items-center justify-between border-b border-line px-3 py-2.5">
+        <span className="text-xs font-semibold text-ink">File</span>
+        <button
+          type="button"
+          onClick={() => {
+            setShowNewForm((v) => !v);
+            setNameError("");
+          }}
+          className="min-h-9 rounded-md px-2 text-xs font-semibold text-accent transition-colors hover:bg-accent-soft"
+        >
+          + File baru
+        </button>
+      </div>
+      {showNewForm ? (
+        <div className="border-b border-line p-3">
+          <label htmlFor="nama-file-baru" className="sr-only">
+            Nama file baru
+          </label>
+          <input
+            id="nama-file-baru"
+            value={newName}
+            onChange={(e) => setNewName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") createFile();
+            }}
+            placeholder="contoh: latihan.html"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            className="w-full rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
+          />
+          <p className="mt-1.5 text-xs text-muted">
+            Nama harus diakhiri .html, .css, atau .js.
+          </p>
+          {nameError ? (
+            <p className="mt-1 text-xs font-medium text-danger">{nameError}</p>
+          ) : null}
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              onClick={createFile}
+              className="min-h-9 flex-1 rounded-lg bg-accent px-3 text-xs font-semibold text-white"
+            >
+              Buat file
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowNewForm(false)}
+              className="min-h-9 rounded-lg border border-line px-3 text-xs font-medium text-ink-soft"
+            >
+              Batal
+            </button>
+          </div>
+        </div>
+      ) : null}
+      <ul className="min-h-0 flex-1 overflow-y-auto p-2">
+        {files.map((f) => (
+          <li key={f.id}>
+            {renamingId === f.id ? (
+              <div className="rounded-lg bg-surface-soft p-2">
+                <label htmlFor={`rename-${f.id}`} className="sr-only">
+                  Nama baru untuk {f.name}
+                </label>
+                <input
+                  id={`rename-${f.id}`}
+                  value={renameValue}
+                  onChange={(e) => setRenameValue(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") applyRename();
+                    if (e.key === "Escape") setRenamingId(null);
+                  }}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="w-full rounded-md border border-line-strong bg-surface px-2 py-1.5 text-sm outline-none focus:border-accent"
+                />
+                {nameError ? (
+                  <p className="mt-1 text-xs font-medium text-danger">
+                    {nameError}
+                  </p>
+                ) : null}
+                <div className="mt-2 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={applyRename}
+                    className="min-h-8 flex-1 rounded-md bg-accent px-2 text-xs font-semibold text-white"
+                  >
+                    Simpan
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRenamingId(null)}
+                    className="min-h-8 rounded-md border border-line px-2 text-xs font-medium text-ink-soft"
+                  >
+                    Batal
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div
+                className={`group flex items-center gap-2 rounded-lg px-2 py-2 ${
+                  activeId === f.id ? "bg-accent-soft" : "hover:bg-surface-soft"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => openFile(f.id)}
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                >
+                  <span
+                    className={`h-2.5 w-2.5 shrink-0 rounded-full ${LANG_DOT[f.language]}`}
+                    aria-hidden="true"
+                  />
+                  <span className="truncate font-mono text-[13px] text-ink">
+                    {f.name}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Ganti nama ${f.name}`}
+                  onClick={() => {
+                    setRenamingId(f.id);
+                    setRenameValue(f.name);
+                    setNameError("");
+                  }}
+                  className="hidden min-h-8 min-w-8 items-center justify-center rounded-md text-xs text-muted hover:bg-surface hover:text-ink group-hover:flex"
+                >
+                  Ubah
+                </button>
+                {deleteId === f.id ? (
+                  <span className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => deleteFile(f.id)}
+                      className="min-h-8 rounded-md bg-danger px-2 text-xs font-semibold text-white"
+                    >
+                      Hapus
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteId(null)}
+                      className="min-h-8 rounded-md border border-line px-2 text-xs font-medium text-ink-soft"
+                    >
+                      Batal
+                    </button>
+                  </span>
+                ) : (
+                  <button
+                    type="button"
+                    aria-label={`Hapus ${f.name}`}
+                    onClick={() => setDeleteId(f.id)}
+                    className="hidden min-h-8 min-w-8 items-center justify-center rounded-md text-xs text-muted hover:bg-danger-soft hover:text-danger group-hover:flex"
+                  >
+                    Hapus
+                  </button>
+                )}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      <p className="border-t border-line px-3 py-2 text-[11px] leading-relaxed text-muted">
+        {syncNote || "Perubahan tersimpan otomatis."}
+      </p>
+    </div>
+  );
+
+  const tabs = (
+    <div className="flex items-center gap-1 overflow-x-auto border-b border-line bg-surface px-2 py-1">
+      {openIds.map((id) => {
+        const f = files.find((x) => x.id === id);
+        if (!f) return null;
+        const active = id === activeId;
+        return (
+          <div
+            key={id}
+            className={`flex shrink-0 items-center gap-1 rounded-t-lg border-b-2 px-2 py-1.5 ${
+              active
+                ? "border-accent bg-accent-soft"
+                : "border-transparent hover:bg-surface-soft"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => {
+                setActiveId(id);
+                setMobileView("editor");
+              }}
+              className="flex items-center gap-1.5 text-xs font-medium text-ink"
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${LANG_DOT[f.language]}`}
+                aria-hidden="true"
+              />
+              {f.name}
+            </button>
+            <button
+              type="button"
+              aria-label={`Tutup tab ${f.name}`}
+              onClick={() => closeTab(id)}
+              className="flex min-h-6 min-w-6 items-center justify-center rounded text-xs text-muted hover:bg-surface hover:text-ink"
+            >
+              x
+            </button>
+          </div>
+        );
+      })}
+      {openIds.length === 0 ? (
+        <p className="px-2 py-1.5 text-xs text-muted">
+          Tidak ada file terbuka. Pilih file dari File Explorer.
+        </p>
+      ) : null}
+    </div>
+  );
+
+  const editorPane = (
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+      {tabs}
+      <div className="min-h-0 flex-1">
+        {activeFile ? (
+          <CodeMirrorEditor
+            key={activeFile.id}
+            fileId={activeFile.id}
+            fileName={activeFile.name}
+            language={activeFile.language}
+            initialContent={activeFile.content}
+            onChange={(content) => updateContent(activeFile.id, content)}
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center p-6 text-center">
+            <p className="max-w-xs text-sm text-muted">
+              Pilih file dari File Explorer untuk mulai menulis kode.
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  const previewPane = (
+    <div className="flex h-full flex-col overflow-hidden bg-surface">
+      <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2.5">
+        <span className="text-xs font-semibold text-ink">Preview</span>
+        <button
+          type="button"
+          onClick={() => setPreviewNonce((n) => n + 1)}
+          className="min-h-9 rounded-md px-2 text-xs font-semibold text-accent transition-colors hover:bg-accent-soft"
+        >
+          Muat ulang
+        </button>
+      </div>
+      {previewNote ? (
+        <p className="border-b border-line bg-surface-soft px-3 py-2 text-xs leading-relaxed text-muted">
+          {previewNote}
+        </p>
+      ) : null}
+      <div className="min-h-0 flex-1">
+        {previewDoc ? (
+          <iframe
+            title="Preview hasil kode workspace"
+            sandbox="allow-scripts"
+            srcDoc={previewDoc}
+            className="h-full w-full bg-white"
+          />
+        ) : (
+          <div className="flex h-full items-center justify-center p-6 text-center">
+            <p className="max-w-xs text-sm text-muted">
+              Buat file index.html untuk melihat preview halaman di sini.
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  const consolePane = (
+    <div className="flex h-full flex-col overflow-hidden bg-[#211d33] text-white/85">
+      <div className="flex items-center justify-between border-b border-white/10 px-3 py-2">
+        <span className="text-xs font-semibold text-white/70">
+          Console preview ({consoleLines.length})
+        </span>
+        <button
+          type="button"
+          onClick={() => setConsoleLines([])}
+          className="min-h-8 rounded-md px-2 text-xs font-medium text-white/70 hover:bg-white/10 hover:text-white"
+        >
+          Bersihkan
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 font-mono text-[13px] leading-relaxed">
+        {consoleLines.length === 0 ? (
+          <p className="text-white/50">
+            Console kosong. console.log dari preview dan script.js tampil di
+            sini.
+          </p>
+        ) : (
+          consoleLines.map((line) => (
+            <p
+              key={line.id}
+              className={
+                line.kind === "error"
+                  ? "text-red-300"
+                  : line.kind === "warn"
+                    ? "text-yellow-200"
+                    : "text-white/85"
+              }
+            >
+              {line.kind === "error" ? "Error: " : ""}
+              {line.text}
+            </p>
+          ))
+        )}
+      </div>
+    </div>
+  );
+
+  const bottomPane = (
+    <div className="flex h-full flex-col overflow-hidden border-t border-line bg-[#211d33]">
+      <div className="flex items-center gap-1 border-b border-white/10 px-2 py-1">
+        <button
+          type="button"
+          onClick={() => setBottomTab("terminal")}
+          className={`min-h-9 rounded-md px-3 text-xs font-semibold ${
+            bottomTab === "terminal"
+              ? "bg-white/10 text-white"
+              : "text-white/60 hover:text-white"
+          }`}
+        >
+          Terminal
+        </button>
+        <button
+          type="button"
+          onClick={() => setBottomTab("console")}
+          className={`min-h-9 rounded-md px-3 text-xs font-semibold ${
+            bottomTab === "console"
+              ? "bg-white/10 text-white"
+              : "text-white/60 hover:text-white"
+          }`}
+        >
+          Console ({consoleLines.length})
+        </button>
+        <span className="ml-auto hidden px-2 text-[11px] text-white/50 sm:block">
+          Terminal ini runtime JS browser, bukan shell OS.
+        </span>
+      </div>
+      <div className="min-h-0 flex-1">
+        {bottomTab === "terminal" ? (
+          <WorkspaceTerminal
+            files={files}
+            activeFileName={activeFile?.name ?? null}
+          />
+        ) : (
+          consolePane
+        )}
+      </div>
+    </div>
+  );
+
+  const mobileTabs: { id: MobileView; label: string }[] = [
+    { id: "file", label: "File" },
+    { id: "editor", label: "Editor" },
+    { id: "preview", label: "Preview" },
+    { id: "terminal", label: "Terminal" },
+  ];
+
+  return (
+    <div className="flex flex-col gap-4">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            Workspace
+          </h1>
+          <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-ink-soft sm:text-base">
+            Ruang kerja coding kamu. Editor, file, preview, dan terminal dalam
+            satu tempat. Perubahan tersimpan otomatis.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <span
+            className="rounded-md bg-surface-soft px-2.5 py-1.5 text-xs font-medium text-ink-soft"
+            role="status"
+          >
+            {saveLabel}
+          </span>
+          {confirmReset ? (
+            <span className="flex items-center gap-1">
+              <button
+                type="button"
+                onClick={resetWorkspace}
+                className="min-h-9 rounded-lg bg-danger px-3 text-xs font-semibold text-white"
+              >
+                Ya, reset
+              </button>
+              <button
+                type="button"
+                onClick={() => setConfirmReset(false)}
+                className="min-h-9 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink-soft"
+              >
+                Batal
+              </button>
+            </span>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setConfirmReset(true)}
+              className="min-h-9 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink-soft"
+            >
+              Reset file awal
+            </button>
+          )}
+        </div>
+      </header>
+
+      {isDesktop ? (
+        <div className="flex h-[calc(100dvh-215px)] min-h-[560px] flex-col overflow-hidden rounded-card border border-line bg-surface">
+          <div className="flex min-h-0 flex-1">
+            <div
+              className="h-full shrink-0 overflow-hidden border-r border-line"
+              style={{ width: explorerWidth }}
+            >
+              {explorer}
+            </div>
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Atur lebar file explorer"
+              onPointerDown={(e) =>
+                onDragStart(e, (dx) =>
+                  setExplorerWidth(
+                    clamp(explorerWidthRef.current + dx, 160, 320),
+                  ),
+                )
+              }
+              className="w-1.5 shrink-0 cursor-col-resize touch-none bg-line hover:bg-accent"
+            />
+            <div className="flex min-w-0 flex-1 flex-col">{editorPane}</div>
+            <div
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Atur lebar preview"
+              onPointerDown={(e) =>
+                onDragStart(e, (dx) =>
+                  setPreviewWidth(clamp(previewWidthRef.current - dx, 240, 640)),
+                )
+              }
+              className="w-1.5 shrink-0 cursor-col-resize touch-none bg-line hover:bg-accent"
+            />
+            <div
+              className="h-full shrink-0 overflow-hidden border-l border-line"
+              style={{ width: previewWidth }}
+            >
+              {previewPane}
+            </div>
+          </div>
+          <div
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Atur tinggi terminal"
+            onPointerDown={(e) =>
+              onDragStart(e, (_dx, dy) =>
+                setTerminalHeight(
+                  clamp(terminalHeightRef.current - dy, 140, 420),
+                ),
+              )
+            }
+            className="h-1.5 shrink-0 cursor-row-resize touch-none bg-line hover:bg-accent"
+          />
+          <div
+            className="shrink-0 overflow-hidden"
+            style={{ height: terminalHeight }}
+          >
+            {bottomPane}
+          </div>
+        </div>
+      ) : (
+        <div>
+          <div
+            className="mb-3 flex gap-1 rounded-xl border border-line bg-surface p-1"
+            role="tablist"
+            aria-label="Panel workspace"
+          >
+            {mobileTabs.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                role="tab"
+                aria-selected={mobileView === t.id}
+                onClick={() => setMobileView(t.id)}
+                className={`min-h-11 flex-1 rounded-lg text-xs font-semibold ${
+                  mobileView === t.id
+                    ? "bg-accent text-white"
+                    : "text-ink-soft hover:bg-surface-soft"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+          <div className="overflow-hidden rounded-card border border-line bg-surface">
+            {mobileView === "file" ? (
+              <div className="h-[60dvh]">{explorer}</div>
+            ) : mobileView === "editor" ? (
+              <div className="flex h-[60dvh] flex-col">{editorPane}</div>
+            ) : mobileView === "preview" ? (
+              <div className="h-[60dvh]">{previewPane}</div>
+            ) : (
+              <div className="h-[45dvh]">{bottomPane}</div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
