@@ -11,7 +11,6 @@ import {
   type ChallengeLevel,
 } from "@/lib/challenges";
 import {
-  challengeXp,
   completedChallengeIds,
 } from "@/lib/challenge-progress";
 import { loadPassedRemote } from "@/lib/challenge-submissions";
@@ -24,14 +23,12 @@ const LANGUAGE_LABEL: Record<string, string> = {
 
 export default function ChallengesContent() {
   const [passed, setPassed] = useState<string[]>([]);
-  const [xp, setXp] = useState(0);
 
   // Muat progres lokal dulu, lalu gabung hasil dari akun setelah mount.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const local = completedChallengeIds();
     setPassed(local);
-    setXp(challengeXp());
     // Gabungkan hasil dari akun bila sudah masuk.
     loadPassedRemote().then((remote) => {
       if (!remote) return;
@@ -41,6 +38,12 @@ export default function ChallengesContent() {
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const passedSet = new Set(passed);
+  // XP dihitung dari daftar lolos gabungan (lokal + akun), supaya total
+  // XP ikut berubah saat hasil dari perangkat lain masuk.
+  const xp = CHALLENGES.filter((c) => passedSet.has(c.id)).reduce(
+    (sum, c) => sum + c.xp,
+    0,
+  );
 
   return (
     <div className="flex flex-col gap-6">

@@ -475,7 +475,7 @@ export default function Workspace() {
                     setRenameValue(f.name);
                     setNameError("");
                   }}
-                  className="hidden min-h-8 min-w-8 items-center justify-center rounded-md text-xs text-muted hover:bg-surface hover:text-ink group-hover:flex"
+                  className="flex min-h-8 min-w-8 items-center justify-center rounded-md text-xs text-muted hover:bg-surface hover:text-ink lg:hidden lg:group-hover:flex"
                 >
                   Ubah
                 </button>
@@ -501,7 +501,7 @@ export default function Workspace() {
                     type="button"
                     aria-label={`Hapus ${f.name}`}
                     onClick={() => setDeleteId(f.id)}
-                    className="hidden min-h-8 min-w-8 items-center justify-center rounded-md text-xs text-muted hover:bg-danger-soft hover:text-danger group-hover:flex"
+                    className="flex min-h-8 min-w-8 items-center justify-center rounded-md text-xs text-muted hover:bg-danger-soft hover:text-danger lg:hidden lg:group-hover:flex"
                   >
                     Hapus
                   </button>

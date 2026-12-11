@@ -35,10 +35,14 @@ export default function KnowledgeCheck({
   const [savedToAccount, setSavedToAccount] = useState<boolean | null>(null);
   const savedRef = useRef(false);
 
+  // Muat skor tersimpan setelah mount dan saat pelajaran berganti, supaya
+  // HTML server dan hasil hydrate pertama tetap sama.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const prev = loadQuizLocal(pathId, lessonId);
     if (prev) setLastScore({ score: prev.score, total: prev.total });
   }, [pathId, lessonId]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const allChecked = checked.every(Boolean);
   const score = quiz.reduce(

@@ -145,9 +145,11 @@ export default function DashboardContent({ userName }: { userName: string }) {
   const { progress, loaded } = useProgress();
   // Tanggal dihitung setelah mount agar prerender statis tidak memakai waktu build.
   const [now, setNow] = useState<Date | null>(null);
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     setNow(new Date());
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   const next = nextLesson(progress);
   const nextDetail = next ? getLesson(next.pathId, next.lessonId) : null;

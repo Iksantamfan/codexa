@@ -68,6 +68,9 @@ export default function CodeRunner({
   const [restored, setRestored] = useState(false);
   const doneRef = useRef(false);
 
+  // Muat draft tersimpan setelah mount, bukan saat render awal, supaya
+  // HTML server dan hasil hydrate pertama tetap sama.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(draftKey);
@@ -82,6 +85,7 @@ export default function CodeRunner({
     setRestored(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (!restored) return;

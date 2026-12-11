@@ -28,9 +28,11 @@ export default function ProgressContent() {
   const { progress, loaded } = useProgress();
   // Tanggal dihitung setelah mount agar prerender statis tidak memakai waktu build.
   const [now, setNow] = useState<Date | null>(null);
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     setNow(new Date());
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
   const percent = overallPercent(progress);
   const level = levelFromXp(progress.xp);
   const xpInLevel = xpIntoLevel(progress.xp);

@@ -51,6 +51,10 @@ export default function LessonContent({
     total: number;
   } | null>(null);
 
+  // Muat status latihan dan kuis tersimpan setelah mount dan saat
+  // pelajaran berganti, supaya HTML server dan hasil hydrate pertama
+  // tetap sama.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     try {
       if (window.localStorage.getItem(`codexa-exercise-done-${lessonKey}`) === "1") {
@@ -62,6 +66,7 @@ export default function LessonContent({
     const prevQuiz = loadQuizLocal(path.id, lesson.id);
     if (prevQuiz) setQuizScore({ score: prevQuiz.score, total: prevQuiz.total });
   }, [lessonKey, path.id, lesson.id]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   return (
     <div className="flex flex-col gap-6">

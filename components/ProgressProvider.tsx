@@ -38,6 +38,9 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState<ProgressState>(emptyProgress);
   const [loaded, setLoaded] = useState(false);
 
+  // Muat progres lokal setelah mount, bukan saat render awal, supaya
+  // HTML server dan hasil hydrate pertama tetap sama.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     const local = loadProgress();
     setProgress(local);
@@ -61,6 +64,7 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       data.subscription.unsubscribe();
     };
   }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   useEffect(() => {
     if (loaded) saveProgress(progress);
