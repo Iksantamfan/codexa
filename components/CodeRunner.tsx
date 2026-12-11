@@ -7,6 +7,7 @@ import { highlightScript, keyToPath } from "@/lib/dom-visualizer";
 import type { DomNode, InspectorValue } from "@/lib/dom-visualizer";
 import {
   COMPARE_DEFAULT_OPACITY,
+  CSS_SAMPLE_BODY,
   buildTargetSrcDoc,
   hasCompareTarget,
   moveOffset,
@@ -69,9 +70,6 @@ const LANGUAGE_LABEL: Record<string, string> = {
   css: "CSS",
   javascript: "JavaScript",
 };
-
-/** Isi body halaman contoh untuk latihan CSS, dipakai preview dan pohon DOM. */
-const CSS_SAMPLE_BODY = `<h1>Judul contoh</h1><p>Ini paragraf contoh untuk melihat hasil CSS kamu.</p><a href="#">Contoh link</a>`;
 
 /** Sisipkan skrip sorot sebelum </body>, atau di akhir dokumen. */
 function injectHighlight(doc: string, path: number[]): string {

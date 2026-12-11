@@ -52,6 +52,19 @@ export type QuizQuestion = {
   explanation: string;
 };
 
+/**
+ * Tebak hasil sebelum jalan: tebak hasil kode contoh, lalu jalankan
+ * contoh dan bandingkan. Hanya ada di pelajaran yang hasilnya jelas.
+ * Untuk JavaScript, options berisi output console persis (satu opsi
+ * per kemungkinan hasil); untuk HTML/CSS berisi deskripsi tampilan.
+ */
+export type LessonPrediction = {
+  prompt: string;
+  options: string[];
+  answer: number;
+  explanation: string;
+};
+
 export type Lesson = {
   id: string;
   title: string;
@@ -62,6 +75,7 @@ export type Lesson = {
   example?: LessonExample;
   exercise?: LessonExercise;
   tapExercise?: TapExercise;
+  prediction?: LessonPrediction;
   quiz?: QuizQuestion[];
 };
 
@@ -127,6 +141,17 @@ export const PATHS: Path[] = [
 <p>Ini halaman pertamaku.</p>
 <p>Aku sedang belajar HTML.</p>`,
           note: "Tiga baris ini saja sudah cukup untuk membuat halaman web. Coba ubah teksnya lalu tekan Jalankan.",
+        },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di halaman?",
+          "options": [
+            "Judul besar Halo, Codexa, lalu dua paragraf",
+            "Hanya satu paragraf",
+            "Judul kecil dan satu paragraf",
+            "Tidak ada yang tampil"
+          ],
+          "answer": 0,
+          "explanation": "h1 tampil paling besar sebagai judul, lalu dua p tampil sebagai paragraf biasa."
         },
         exercise: {
           language: "html",
@@ -240,6 +265,17 @@ export const PATHS: Path[] = [
 </body>
 </html>`,
           note: "Perhatikan urutannya: doctype, html, head, lalu body. Semua konten tampil berada di dalam body.",
+        },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di halaman?",
+          "options": [
+            "Judul Halo, Codexa dan paragraf Ini isi halamanku",
+            "Teks Belajar HTML tampil besar di halaman",
+            "Hanya paragraf yang tampil",
+            "Tidak ada yang tampil karena kodenya salah"
+          ],
+          "answer": 0,
+          "explanation": "Yang di dalam body yang tampil: h1 dan p. Isi title hanya tampil di tab browser, bukan di halaman."
         },
         exercise: {
           language: "html",
@@ -358,6 +394,17 @@ export const PATHS: Path[] = [
 <img src="/favicon.ico" alt="Ikon Codexa">`,
           note: "Link di atas menuju halaman belajar, dan gambar memakai ikon situs ini sendiri. Coba arahkan kursor ke link lalu periksa alamat tujuannya di pojok browser.",
         },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di halaman?",
+          "options": [
+            "Tautan Lanjut Belajar dan ikon kecil",
+            "Hanya tautan, gambar tidak tampil",
+            "Hanya gambar, tautan tidak tampil",
+            "Tautan menuju /daftar"
+          ],
+          "answer": 0,
+          "explanation": "a menampilkan teks yang bisa diklik, img menampilkan ikon situs."
+        },
         exercise: {
           language: "html",
           instructions:
@@ -462,6 +509,17 @@ export const PATHS: Path[] = [
 <p>Karena hampir semua website memakai HTML sebagai fondasinya.</p>`,
           note: "Perhatikan urutannya: h1 untuk judul utama, lalu h2 untuk bagian di bawahnya. Teks biasa selalu berada di dalam paragraf.",
         },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di halaman?",
+          "options": [
+            "Judul besar Belajar HTML, paragraf, lalu subjudul Kenapa belajar HTML",
+            "Dua judul besar yang sama",
+            "Semua teks tampil dengan ukuran sama",
+            "Hanya judul yang tampil"
+          ],
+          "answer": 0,
+          "explanation": "h1 paling besar untuk judul utama, h2 lebih kecil untuk bagian, p untuk teks biasa."
+        },
         exercise: {
           language: "html",
           instructions:
@@ -558,6 +616,17 @@ export const PATHS: Path[] = [
           code: `<p>Pelajari HTML di <a href="/learn">halaman belajar Codexa</a>.</p>
 <img src="/favicon.ico" alt="Ikon Codexa">`,
           note: "Link di atas memakai alamat relatif /learn, dan gambar memakai ikon situs ini sendiri. Teks alt menjelaskan isi gambar, bukan nama filenya.",
+        },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di halaman?",
+          "options": [
+            "Paragraf dengan tautan halaman belajar Codexa dan ikon kecil",
+            "Paragraf biasa tanpa tautan",
+            "Hanya ikon yang tampil",
+            "Tautan menuju halaman luar"
+          ],
+          "answer": 0,
+          "explanation": "Teks di dalam a bisa diklik menuju /learn, dan img menampilkan ikon situs."
         },
         exercise: {
           language: "html",
@@ -676,6 +745,17 @@ export const PATHS: Path[] = [
 </ol>`,
           note: "Perhatikan perbedaannya: ul memakai bullet karena urutannya tidak penting, sedangkan ol memakai nomor karena langkahnya harus berurutan.",
         },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di halaman?",
+          "options": [
+            "Daftar belanja dengan bullet dan langkah membuat teh bernomor",
+            "Dua daftar bernomor",
+            "Dua daftar dengan bullet",
+            "Satu daftar berisi 6 item"
+          ],
+          "answer": 0,
+          "explanation": "ul memakai bullet karena urutan tidak penting, ol memakai nomor karena langkah harus berurutan."
+        },
         exercise: {
           language: "html",
           instructions:
@@ -793,6 +873,17 @@ export const PATHS: Path[] = [
 </table>`,
           note: "Caption memberi judul pada tabel, thead berisi baris header, dan tbody berisi data. Perhatikan th untuk header dan td untuk data.",
         },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di halaman?",
+          "options": [
+            "Tabel Jadwal Belajar dengan kolom Hari dan Materi",
+            "Tabel tanpa judul dan tanpa header",
+            "Hanya dua baris teks biasa",
+            "Tabel dengan tiga kolom"
+          ],
+          "answer": 0,
+          "explanation": "caption jadi judul tabel, th jadi header kolom, td jadi isi data."
+        },
         exercise: {
           language: "html",
           instructions:
@@ -904,6 +995,17 @@ export const PATHS: Path[] = [
   <button type="submit">Daftar</button>
 </form>`,
           note: "Perhatikan pasangan label dan input: for pada label sama dengan id pada input. Atribut name memberi nama pada tiap data yang dikirim.",
+        },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di halaman?",
+          "options": [
+            "Form dengan dua isian Nama dan Email plus tombol Daftar",
+            "Hanya tombol Daftar",
+            "Form dengan satu isian saja",
+            "Form langsung mengirim tanpa tombol"
+          ],
+          "answer": 0,
+          "explanation": "label menjelaskan tiap isian, input tempat mengetik, button mengirim form."
         },
         exercise: {
           language: "html",
@@ -1022,6 +1124,17 @@ export const PATHS: Path[] = [
   <p>Blog Codexa 2026</p>
 </footer>`,
           note: "Perhatikan kerangkanya: header di atas, main di tengah berisi satu article, dan footer di bawah. Setiap tag menjelaskan peran bagiannya.",
+        },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di halaman?",
+          "options": [
+            "Blog dengan header di atas, artikel di tengah, dan footer di bawah",
+            "Semua teks tampil tanpa urutan",
+            "Hanya judul blog yang tampil",
+            "Navigasi tampil di bawah footer"
+          ],
+          "answer": 0,
+          "explanation": "header di atas berisi judul dan nav, main berisi article, footer paling bawah."
         },
         exercise: {
           language: "html",
@@ -1144,6 +1257,17 @@ p {
 }`,
           note: "Aturan CSS selalu punya pola yang sama: selector, lalu properti dan nilai di dalam kurung kurawal. Di sini h1 dan p adalah selectornya.",
         },
+        prediction: {
+          "prompt": "Kode contoh ini dipakai di halaman. Bagaimana tampilannya?",
+          "options": [
+            "Judul ungu besar 36px dan paragraf 18px dengan jarak baris lega",
+            "Judul dan paragraf hitam ukuran sama",
+            "Hanya judul yang berubah warna",
+            "Paragraf ungu dan judul hitam"
+          ],
+          "answer": 0,
+          "explanation": "h1 diberi warna ungu dan ukuran 36px, p diberi ukuran 18px dan line-height 1.6."
+        },
         exercise: {
           language: "css",
           instructions:
@@ -1259,6 +1383,17 @@ a:hover {
 }`,
           note: "Coba arahkan kursor ke link contoh di preview. Warnanya berubah karena aturan a:hover hanya aktif saat link sedang di-hover.",
         },
+        prediction: {
+          "prompt": "Kode contoh ini dipakai di halaman. Bagaimana tampilannya?",
+          "options": [
+            "Judul biru, paragraf abu gelap, link berubah merah saat di-hover",
+            "Semua teks berwarna biru",
+            "Judul merah dan paragraf biru",
+            "Link selalu merah tanpa di-hover"
+          ],
+          "answer": 0,
+          "explanation": "Selector h1, p, dan a:hover masing-masing mengatur warnanya sendiri."
+        },
         exercise: {
           language: "css",
           instructions:
@@ -1367,6 +1502,17 @@ p {
   line-height: 1.8;
 }`,
           note: "Georgia adalah huruf serif, sedangkan paragraf memakai huruf bawaan browser. Perhatikan bagaimana line-height 1.8 memberi napas pada paragraf.",
+        },
+        prediction: {
+          "prompt": "Kode contoh ini dipakai di halaman. Bagaimana tampilannya?",
+          "options": [
+            "Judul biru tua berhuruf serif 32px, paragraf abu 18px dengan jarak baris lega",
+            "Judul dan paragraf memakai huruf yang sama",
+            "Judul kecil berwarna abu",
+            "Paragraf memakai huruf serif"
+          ],
+          "answer": 0,
+          "explanation": "Georgia adalah serif untuk judul, paragraf memakai huruf bawaan dengan line-height 1.8."
         },
         exercise: {
           language: "css",
@@ -1483,6 +1629,17 @@ p {
 }`,
           note: "Dengan border-box, lebar paragraf tetap sesuai width yang kamu tulis, walaupun padding dan border ditambahkan.",
         },
+        prediction: {
+          "prompt": "Kode contoh ini dipakai di halaman. Bagaimana tampilannya?",
+          "options": [
+            "Paragraf dengan garis tepi ungu, ruang dalam 16px, dan jarak luar 12px",
+            "Paragraf tanpa garis tepi",
+            "Garis tepi hanya di judul",
+            "Padding membuat paragraf lebih lebar dari layar"
+          ],
+          "answer": 0,
+          "explanation": "padding memberi ruang dalam, border garis tepi, margin jarak luar; border-box menjaga lebar tetap."
+        },
         exercise: {
           language: "css",
           instructions:
@@ -1586,6 +1743,17 @@ p {
   background-color: #f1f5f9;
 }`,
           note: "Perhatikan latar abu-abu pada paragraf: warnanya mengisi area padding, karena padding berada di dalam elemen.",
+        },
+        prediction: {
+          "prompt": "Kode contoh ini dipakai di halaman. Bagaimana tampilannya?",
+          "options": [
+            "Judul dengan jarak bawah 24px, paragraf berlatar abu dengan ruang dalam 16px",
+            "Judul menempel ke paragraf",
+            "Latar abu hanya di judul",
+            "Paragraf tanpa ruang dalam"
+          ],
+          "answer": 0,
+          "explanation": "margin-bottom memberi jarak di luar judul, padding dan background mengisi dalam paragraf."
         },
         exercise: {
           language: "css",
@@ -1704,6 +1872,17 @@ p {
 }`,
           note: "Link contoh sekarang terlihat seperti tombol karena display inline-block mengizinkan padding dan background penuh.",
         },
+        prediction: {
+          "prompt": "Kode contoh ini dipakai di halaman. Bagaimana tampilannya?",
+          "options": [
+            "Link tampil seperti tombol ungu dengan sudut membulat",
+            "Link tampil seperti teks biasa bergaris bawah",
+            "Link memenuhi lebar penuh",
+            "Paragraf tampil seperti tombol"
+          ],
+          "answer": 0,
+          "explanation": "inline-block membuat link bisa diberi padding dan background penuh seperti tombol."
+        },
         exercise: {
           language: "css",
           instructions:
@@ -1810,6 +1989,17 @@ p {
   gap: 16px;
 }`,
           note: "Judul, paragraf, dan link sekarang tersusun vertikal dan rata tengah karena body menjadi flex container dengan arah kolom.",
+        },
+        prediction: {
+          "prompt": "Kode contoh ini dipakai di halaman. Bagaimana tampilannya?",
+          "options": [
+            "Judul, paragraf, dan link tersusun vertikal rata tengah",
+            "Semua tersusun horizontal ke kanan",
+            "Semua menempel di kiri",
+            "Hanya judul yang rata tengah"
+          ],
+          "answer": 0,
+          "explanation": "body jadi flex container arah kolom dengan align-items center."
         },
         exercise: {
           language: "css",
@@ -1925,6 +2115,17 @@ h1 {
   grid-column: 1 / 3;
 }`,
           note: "Judul membentang penuh di atas, sedangkan paragraf dan link menempati dua kolom di bawahnya.",
+        },
+        prediction: {
+          "prompt": "Kode contoh ini dipakai di halaman. Bagaimana tampilannya?",
+          "options": [
+            "Judul membentang penuh di atas, paragraf dan link dua kolom di bawah",
+            "Semua dalam satu kolom",
+            "Judul di kolom kiri saja",
+            "Dua kolom tanpa judul di atas"
+          ],
+          "answer": 0,
+          "explanation": "grid dua kolom, judul memakai grid-column 1 / 3 sehingga membentang."
         },
         exercise: {
           language: "css",
@@ -2048,6 +2249,17 @@ p {
   }
 }`,
           note: "Coba perkecil lebar preview atau jendela browser sampai di bawah 600px. Judul dan paragraf mengecil mengikuti aturan di dalam media query.",
+        },
+        prediction: {
+          "prompt": "Kode contoh ini dipakai di halaman. Bagaimana tampilannya?",
+          "options": [
+            "Di layar lebar judul 36px, kalau preview dipersempit judul mengecil jadi 24px",
+            "Judul selalu 36px di semua lebar",
+            "Judul selalu 24px di semua lebar",
+            "Paragraf hilang di layar sempit"
+          ],
+          "answer": 0,
+          "explanation": "Media query max-width 600px menimpa ukuran font saat lebar di bawah 600px."
         },
         exercise: {
           language: "css",
@@ -2179,6 +2391,17 @@ h1 {
 }`,
           note: "Link berubah warna dengan halus saat di-hover, sedangkan judul berdenyut pelan tanpa henti karena animasinya infinite.",
         },
+        prediction: {
+          "prompt": "Kode contoh ini dipakai di halaman. Bagaimana tampilannya?",
+          "options": [
+            "Judul berdenyut pelan tanpa henti, link berubah merah dengan halus saat di-hover",
+            "Judul diam dan link langsung berubah warna",
+            "Judul berdenyut sekali lalu berhenti",
+            "Link berubah warna tanpa perlu di-hover"
+          ],
+          "answer": 0,
+          "explanation": "animation infinite membuat judul berdenyut terus, transition membuat perubahan warna link berjalan halus."
+        },
         exercise: {
           language: "css",
           instructions:
@@ -2303,6 +2526,17 @@ h1 {
 console.log("Halo, " + nama + "! Selamat belajar JavaScript.");`,
           note: "Baris pertama menyimpan teks Iksan ke dalam variabel nama. Baris kedua menampilkan sapaan di console. Coba ganti namanya dengan namamu lalu tekan Jalankan.",
         },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di console?",
+          "options": [
+            "Halo, Iksan! Selamat belajar JavaScript.",
+            "Halo, nama! Selamat belajar JavaScript.",
+            "Iksan",
+            "Tidak ada yang tampil karena nama belum diisi"
+          ],
+          "answer": 0,
+          "explanation": "Variabel nama berisi Iksan, lalu digabung dengan teks di sekitarnya lewat operator +."
+        },
         exercise: {
           language: "javascript",
           instructions:
@@ -2402,6 +2636,17 @@ let skor = 0;
 skor = skor + 10;
 console.log(namaSiswa + " mendapat skor " + skor);`,
           note: "namaSiswa memakai const karena namanya tetap, sedangkan skor memakai let karena nilainya berubah. Console menampilkan: Iksan mendapat skor 10.",
+        },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di console?",
+          "options": [
+            "Iksan mendapat skor 10",
+            "Iksan mendapat skor 0",
+            "skor 10",
+            "Iksan mendapat skor 1"
+          ],
+          "answer": 0,
+          "explanation": "skor mulai dari 0, lalu ditambah 10, jadi 10 saat ditampilkan."
         },
         exercise: {
           language: "javascript",
@@ -2507,6 +2752,17 @@ console.log(typeof umur);
 console.log(typeof sudahLulus);`,
           note: "Console menampilkan tiga baris: string, number, lalu boolean. Perhatikan umur ditulis tanpa tanda kutip sehingga tipenya number, bukan string.",
         },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di console?",
+          "options": [
+            "string\nnumber\nboolean",
+            "string\nstring\nstring",
+            "number\nnumber\nboolean",
+            "teks\nangka\nboolean"
+          ],
+          "answer": 0,
+          "explanation": "nama berisi teks jadi string, umur berisi angka jadi number, sudahLulus berisi false jadi boolean."
+        },
         exercise: {
           language: "javascript",
           instructions:
@@ -2609,6 +2865,17 @@ console.log(a + b);
 console.log(a % b);
 console.log(a === 10 && b < 5);`,
           note: "Console menampilkan tiga baris: 13, 1, lalu true. Baris kedua adalah sisa bagi 10 dibagi 3, dan baris ketiga menggabungkan dua perbandingan dengan &&.",
+        },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di console?",
+          "options": [
+            "13\n1\ntrue",
+            "13\n3\ntrue",
+            "13\n1\nfalse",
+            "10\n3\ntrue"
+          ],
+          "answer": 0,
+          "explanation": "10 + 3 = 13, sisa bagi 10 dibagi 3 adalah 1, dan 10 sama dengan 10 serta 3 kurang dari 5 jadi true."
         },
         exercise: {
           language: "javascript",
@@ -2716,6 +2983,17 @@ if (nilai >= 90) {
 }`,
           note: "Nilai 85 tidak mencapai 90, tapi mencapai 75, jadi console menampilkan: Nilai B. Coba ubah nilai menjadi 95 dan lihat hasilnya berubah.",
         },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di console?",
+          "options": [
+            "Nilai B",
+            "Nilai A",
+            "Nilai C",
+            "Tidak ada yang tampil"
+          ],
+          "answer": 0,
+          "explanation": "nilai 85 tidak mencapai 90 tapi mencapai 75, jadi cabang else if kedua yang jalan."
+        },
         exercise: {
           language: "javascript",
           instructions:
@@ -2814,6 +3092,17 @@ if (nilai >= 90) {
   console.log("Putaran ke-" + i);
 }`,
           note: "Console menampilkan lima baris: Putaran ke-1 sampai Putaran ke-5. Coba ubah angka 5 menjadi 3 dan lihat jumlah barisnya berubah.",
+        },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di console?",
+          "options": [
+            "Putaran ke-1\nPutaran ke-2\nPutaran ke-3\nPutaran ke-4\nPutaran ke-5",
+            "Putaran ke-1\nPutaran ke-2\nPutaran ke-3",
+            "Putaran ke-0\nPutaran ke-1\nPutaran ke-2\nPutaran ke-3\nPutaran ke-4",
+            "Putaran ke-1\nPutaran ke-2\nPutaran ke-3\nPutaran ke-4\nPutaran ke-5\nPutaran ke-6"
+          ],
+          "answer": 0,
+          "explanation": "Loop mulai dari i = 1 dan berhenti saat i melewati 5, jadi ada lima putaran."
         },
         exercise: {
           language: "javascript",
@@ -2918,6 +3207,17 @@ const luas = luasPersegiPanjang(5, 3);
 console.log("Luasnya " + luas);`,
           note: "Fungsi menerima panjang 5 dan lebar 3, lalu mengembalikan 15. Console menampilkan: Luasnya 15. Coba panggil lagi dengan angka lain.",
         },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di console?",
+          "options": [
+            "Luasnya 15",
+            "Luasnya 8",
+            "Luasnya 53",
+            "15"
+          ],
+          "answer": 0,
+          "explanation": "Fungsi mengalikan 5 dengan 3, hasilnya 15, lalu digabung ke teks Luasnya."
+        },
         exercise: {
           language: "javascript",
           instructions:
@@ -3019,6 +3319,17 @@ const hurufBesar = buah.map(function (item) {
 });
 console.log(hurufBesar);`,
           note: "Setelah push, array berisi empat buah. map mengubah semuanya menjadi huruf besar, jadi console menampilkan: [APEL, MANGGA, JERUK, PISANG].",
+        },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di console?",
+          "options": [
+            "[\"APEL\",\"MANGGA\",\"JERUK\",\"PISANG\"]",
+            "[\"apel\",\"mangga\",\"jeruk\",\"pisang\"]",
+            "[\"APEL\",\"MANGGA\",\"JERUK\"]",
+            "APEL, MANGGA, JERUK, PISANG"
+          ],
+          "answer": 0,
+          "explanation": "push menambah pisang, lalu map mengubah semua item menjadi huruf besar."
         },
         exercise: {
           language: "javascript",
@@ -3124,6 +3435,17 @@ console.log(hurufBesar);`,
 siswa.umur = 21;
 console.log(siswa.nama + " kelas " + siswa.kelas + ", umur " + siswa.umur);`,
           note: "Properti umur diubah dari 20 menjadi 21 sebelum ditampilkan. Console menampilkan: Iksan kelas X, umur 21.",
+        },
+        prediction: {
+          "prompt": "Kode contoh ini dijalankan. Apa yang tampil di console?",
+          "options": [
+            "Iksan kelas X, umur 21",
+            "Iksan kelas X, umur 20",
+            "Iksan umur 21",
+            "Iksan kelas X"
+          ],
+          "answer": 0,
+          "explanation": "umur diubah dari 20 menjadi 21 sebelum ditampilkan."
         },
         exercise: {
           language: "javascript",

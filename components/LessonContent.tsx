@@ -7,6 +7,7 @@ import { Badge, Card } from "@/components/ui";
 import CodeBlock from "@/components/CodeBlock";
 import CodeNarrator from "@/components/CodeNarrator";
 import CodeRunner from "@/components/CodeRunner";
+import PredictResult from "@/components/PredictResult";
 import KnowledgeCheck from "@/components/KnowledgeCheck";
 import TapExercise from "@/components/TapExercise";
 import {
@@ -197,6 +198,14 @@ export default function LessonContent({
                     </p>
                   ) : null}
                 </section>
+              ) : null}
+
+              {lesson.prediction && lesson.example ? (
+                <PredictResult
+                  key={lessonKey}
+                  prediction={lesson.prediction}
+                  example={lesson.example}
+                />
               ) : null}
 
               {lesson.exercise ? (

@@ -21,6 +21,9 @@ export const COMPARE_OFFSET_STEP = 8;
 /** Transparansi awal lapisan target, dalam persen. */
 export const COMPARE_DEFAULT_OPACITY = 50;
 
+/** Isi body halaman contoh untuk latihan CSS, dipakai preview dan pohon DOM. */
+export const CSS_SAMPLE_BODY = `<h1>Judul contoh</h1><p>Ini paragraf contoh untuk melihat hasil CSS kamu.</p><a href="#">Contoh link</a>`;
+
 /** Latihan ini punya tampilan target yang bisa dibandingkan? */
 export function hasCompareTarget(
   exerciseLanguage: string,
