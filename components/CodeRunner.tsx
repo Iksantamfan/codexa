@@ -57,6 +57,12 @@ import type { CodeSnapshot, SnapshotSource } from "@/lib/time-machine";
 import SensorLab from "./SensorLab";
 import { SENSOR_BRIDGE_TAG } from "@/lib/sensor-lab";
 import {
+  analyzeCode,
+  classifyErrorMessage,
+  recordErrorNow,
+  type ErrorPatternId,
+} from "@/lib/error-patterns";
+import {
   registerOneHandActions,
   unregisterOneHandActions,
 } from "@/lib/one-hand";
@@ -116,7 +122,7 @@ function buildSrcDoc(
     return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:ui-monospace,monospace;padding:16px;color:#221d33;background:#fff}pre{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}</style></head><body><pre id="out"></pre>${SENSOR_BRIDGE_TAG}<script>
 ${friendlyErrorRuntimeScript()}
 const out = document.getElementById('out');
-function showErr(raw){ var f = window.__codexaFriendlyError ? window.__codexaFriendlyError(raw) : null; out.textContent += (f || ('Error: ' + raw)) + '\\n'; }
+function showErr(raw){ var f = window.__codexaFriendlyError ? window.__codexaFriendlyError(raw) : null; out.textContent += (f || ('Error: ' + raw)) + '\\n'; try { window.parent.postMessage({ source: 'codexa-runner', type: 'error', values: [{ kind: 'error', text: String(raw) }] }, '*'); } catch(e){} }
 function __kindOf(v){ if(v===null) return 'null'; if(Array.isArray(v)) return 'array'; return typeof v; }
 function __previewOf(v){ try { if(typeof v==='string') return v; if(typeof v==='object') return JSON.stringify(v); return String(v); } catch(e){ return String(v); } }
 function __postValues(list){ try { window.parent.postMessage({ source: 'codexa-runner', type: 'value', values: list }, '*'); } catch(e){} }
@@ -197,6 +203,24 @@ export default function CodeRunner({
     savePreviewSize(id);
   };
   const doneRef = useRef(false);
+  // Laporan Pola Kesalahan: satu kejadian per tekan Jalankan, supaya
+  // satu run yang sama tidak tercatat berkali-kali (misalnya pesan
+  // error runtime muncul dua kali lewat onerror dan try/catch).
+  const runSeqRef = useRef(0);
+  const recordedRunRef = useRef(-1);
+  const lessonKeyRef = useRef(lessonKey);
+  useEffect(() => {
+    lessonKeyRef.current = lessonKey;
+  });
+  const recordPatternOnce = (
+    pattern: ErrorPatternId,
+    source: "error" | "static",
+  ) => {
+    const seq = runSeqRef.current;
+    if (recordedRunRef.current === seq) return;
+    recordedRunRef.current = seq;
+    recordErrorNow(pattern, lessonKeyRef.current, source);
+  };
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   // Laboratorium Sensor HP: ref iframe preview untuk meneruskan
   // kejadian sensor (goyang, miring) ke kode latihan.
@@ -300,6 +324,14 @@ export default function CodeRunner({
       }
       if (!data || data.source !== "codexa-runner") return;
       const values = Array.isArray(data.values) ? data.values : [];
+      // Laporan Pola Kesalahan: pesan error runtime dari iframe.
+      if (data.type === "error") {
+        const text = values[0]?.text;
+        if (typeof text === "string" && text.trim()) {
+          recordPatternOnce(classifyErrorMessage(text), "error");
+        }
+        return;
+      }
       if (data.type === "slowvar") {
         const vars = values as unknown as SlowVarValue[];
         if (vars.length > 0) {
@@ -501,6 +533,7 @@ export default function CodeRunner({
 
   const run = (codeArg?: string) => {
     if (slowActive) exitSlow();
+    runSeqRef.current += 1;
     const current = codeArg ?? code;
     const text = renderedText(current, exercise.language);
     const results: CheckResult[] = exercise.checks.map((check) => ({
@@ -520,6 +553,14 @@ export default function CodeRunner({
     const allPassed = results.length > 0 && results.every((r) => r.passed);
     doneRef.current = allPassed;
     if (allPassed) recordSnapshot(current, "run");
+    // Laporan Pola Kesalahan: Jalankan gagal dan kodenya punya bukti
+    // konkret (tag tidak ditutup, properti CSS asing, kurung atau kutip
+    // tidak berpasangan), catat polanya. Kode yang bersih tapi ceknya
+    // gagal karena isi belum lengkap tidak dicatat.
+    if (!allPassed) {
+      const found = analyzeCode(current, exercise.language);
+      if (found) recordPatternOnce(found, "static");
+    }
     try {
       if (allPassed) {
         window.localStorage.setItem(doneKey, "1");

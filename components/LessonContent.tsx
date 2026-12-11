@@ -23,6 +23,7 @@ import {
   recordExercisePassNow,
   recordQuizWrongNow,
 } from "@/lib/review";
+import { recordQuizPatternNow } from "@/lib/error-patterns";
 import {
   registerOneHandActions,
   unregisterOneHandActions,
@@ -268,7 +269,10 @@ export default function LessonContent({
               lessonId={lesson.id}
               onQuizDone={(score, total) => setQuizScore({ score, total })}
               onQuestionChecked={(qi, correct) => {
-                if (!correct) recordQuizWrongNow(lessonKey, qi);
+                if (!correct) {
+                  recordQuizWrongNow(lessonKey, qi);
+                  recordQuizPatternNow(lessonKey, path.id);
+                }
               }}
             />
           ) : null}
