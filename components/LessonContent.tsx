@@ -7,6 +7,7 @@ import { Badge, Card } from "@/components/ui";
 import CodeBlock from "@/components/CodeBlock";
 import CodeRunner from "@/components/CodeRunner";
 import KnowledgeCheck from "@/components/KnowledgeCheck";
+import TapExercise from "@/components/TapExercise";
 import {
   nextLessonAfter,
   prevLessonBefore,
@@ -46,6 +47,7 @@ export default function LessonContent({
     lesson.body || lesson.example || lesson.exercise || lesson.quiz,
   );
   const [exerciseDone, setExerciseDone] = useState(false);
+  const [tapDone, setTapDone] = useState(false);
   const [quizScore, setQuizScore] = useState<{
     score: number;
     total: number;
@@ -63,9 +65,18 @@ export default function LessonContent({
     } catch {
       // Abaikan.
     }
+    try {
+      setTapDone(
+        lesson.tapExercise
+          ? window.localStorage.getItem(`codexa-tapexercise-done-${lessonKey}`) === "1"
+          : false,
+      );
+    } catch {
+      setTapDone(false);
+    }
     const prevQuiz = loadQuizLocal(path.id, lesson.id);
     if (prevQuiz) setQuizScore({ score: prevQuiz.score, total: prevQuiz.total });
-  }, [lessonKey, path.id, lesson.id]);
+  }, [lessonKey, path.id, lesson.id, lesson.tapExercise]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   return (
@@ -180,6 +191,14 @@ export default function LessonContent({
             ) : null}
           </div>
 
+          {lesson.tapExercise ? (
+            <TapExercise
+              exercise={lesson.tapExercise}
+              lessonKey={lessonKey}
+              onTapDone={setTapDone}
+            />
+          ) : null}
+
           {lesson.quiz ? (
             <KnowledgeCheck
               quiz={lesson.quiz}
@@ -205,6 +224,21 @@ export default function LessonContent({
                     {exerciseDone ? "✓" : "·"}
                   </span>
                   Latihan: {exerciseDone ? "semua cek lolos" : "belum selesai"}
+                </li>
+              ) : null}
+              {lesson.tapExercise ? (
+                <li className="flex items-start gap-2.5">
+                  <span
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                      tapDone
+                        ? "bg-accent-soft text-accent-ink"
+                        : "bg-surface-soft text-muted"
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {tapDone ? "✓" : "·"}
+                  </span>
+                  Latihan tap: {tapDone ? "selesai" : "belum selesai"}
                 </li>
               ) : null}
               {lesson.quiz ? (

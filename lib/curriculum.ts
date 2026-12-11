@@ -24,6 +24,27 @@ export type LessonExercise = {
   checks: LessonCheck[];
 };
 
+/**
+ * Latihan ringan yang dijawab dengan tap, tanpa mengetik panjang.
+ * order: tap blok satu per satu untuk menyusun urutan yang benar
+ * (blocks disimpan dalam urutan yang benar, komponen mengacak
+ * tampilannya). blank: satu baris kode dengan bagian kosong ____,
+ * jawab dengan tap salah satu opsi (answer adalah indeks opsi benar).
+ */
+export type TapExercise =
+  | {
+      kind: "order";
+      prompt: string;
+      blocks: string[];
+    }
+  | {
+      kind: "blank";
+      prompt: string;
+      code: string;
+      options: string[];
+      answer: number;
+    };
+
 export type QuizQuestion = {
   question: string;
   options: string[];
@@ -40,6 +61,7 @@ export type Lesson = {
   body?: LessonBodySection[];
   example?: LessonExample;
   exercise?: LessonExercise;
+  tapExercise?: TapExercise;
   quiz?: QuizQuestion[];
 };
 
@@ -123,6 +145,11 @@ export const PATHS: Path[] = [
             },
             { label: "Ada tag paragraf", kind: "code", needle: "<p>" },
           ],
+        },
+        tapExercise: {
+          kind: "order",
+          prompt: "Susun bagian utama dokumen HTML dari atas ke bawah.",
+          blocks: ["<!DOCTYPE html>", "<html>", "<head>", "<body>", "</html>"],
         },
         quiz: [
           {
@@ -250,6 +277,13 @@ export const PATHS: Path[] = [
             },
           ],
         },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Judul halaman yang tampil di tab browser ditulis di dalam tag apa?",
+          code: "<head>\n  <____>Belajar HTML</____>\n</head>",
+          options: ["title", "h1", "head", "meta"],
+          answer: 0,
+        },
         quiz: [
           {
             question: "Baris mana yang harus ada di baris pertama dokumen HTML?",
@@ -350,6 +384,13 @@ export const PATHS: Path[] = [
             },
           ],
         },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Atribut apa yang menyimpan alamat tujuan sebuah link?",
+          code: "<a ____=\"/learn\">Lanjut Belajar</a>",
+          options: ["href", "src", "link", "to"],
+          answer: 0,
+        },
         quiz: [
           {
             question: 'Bagian mana dari <a href="/learn">Belajar</a> yang disebut atribut?',
@@ -438,6 +479,11 @@ export const PATHS: Path[] = [
             },
             { label: "Ada tag h2 di kodemu", kind: "code", needle: "<h2>" },
           ],
+        },
+        tapExercise: {
+          kind: "order",
+          prompt: "Susun heading dari yang paling besar ke paling kecil.",
+          blocks: ["<h1>", "<h2>", "<h3>", "<h4>"],
         },
         quiz: [
           {
@@ -538,6 +584,13 @@ export const PATHS: Path[] = [
               needle: "alt=",
             },
           ],
+        },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Atribut apa yang menjelaskan isi gambar untuk pembaca layar?",
+          code: "<img src=\"kucing.jpg\" ____=\"Seekor kucing\">",
+          options: ["alt", "title", "caption", "text"],
+          answer: 0,
         },
         quiz: [
           {
@@ -648,6 +701,11 @@ export const PATHS: Path[] = [
               needle: "Mangga",
             },
           ],
+        },
+        tapExercise: {
+          kind: "order",
+          prompt: "Susun list buah yang benar.",
+          blocks: ["<ul>", "<li>Apel</li>", "<li>Jeruk</li>", "</ul>"],
         },
         quiz: [
           {
@@ -761,6 +819,13 @@ export const PATHS: Path[] = [
             },
           ],
         },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Tag pembungkus seluruh tabel adalah?",
+          code: "<____>\n  <tr><td>Senin</td></tr>\n</____>",
+          options: ["table", "tr", "td", "th"],
+          answer: 0,
+        },
         quiz: [
           {
             question: "Tag mana yang membuat sel header di tabel?",
@@ -865,6 +930,11 @@ export const PATHS: Path[] = [
               needle: "<button",
             },
           ],
+        },
+        tapExercise: {
+          kind: "order",
+          prompt: "Susun form login dari atas ke bawah.",
+          blocks: ["<form>", "<input type=\"text\">", "<input type=\"password\">", "<button>Masuk</button>", "</form>"],
         },
         quiz: [
           {
@@ -979,6 +1049,13 @@ export const PATHS: Path[] = [
             },
           ],
         },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Bagian navigasi sebaiknya memakai tag semantic apa?",
+          code: "<____>\n  <a href=\"/\">Beranda</a>\n</____>",
+          options: ["nav", "div", "span", "section"],
+          answer: 0,
+        },
         quiz: [
           {
             question: "Apa manfaat utama HTML semantik?",
@@ -1089,6 +1166,13 @@ p {
             },
           ],
         },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Selector apa yang memilih semua paragraf?",
+          code: "____ {\n  color: blue;\n}",
+          options: ["p", "color", "blue", "text"],
+          answer: 0,
+        },
         quiz: [
           {
             question: "Apa peran utama CSS di dalam website?",
@@ -1192,6 +1276,13 @@ a:hover {
               needle: ":hover",
             },
           ],
+        },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Properti apa yang mengatur ukuran huruf?",
+          code: ".judul {\n  ____: 24px;\n}",
+          options: ["font-size", "color", "font", "text-size"],
+          answer: 0,
         },
         quiz: [
           {
@@ -1299,6 +1390,13 @@ p {
             },
           ],
         },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Nilai warna merah dalam kode hex adalah?",
+          code: "h1 {\n  color: ____;\n}",
+          options: ["#ff0000", "24px", "bold", "center"],
+          answer: 0,
+        },
         quiz: [
           {
             question: "Format warna mana yang memakai enam digit heksadesimal?",
@@ -1403,6 +1501,11 @@ p {
             },
           ],
         },
+        tapExercise: {
+          kind: "order",
+          prompt: "Susun lapisan box model dari yang paling dalam ke paling luar.",
+          blocks: ["konten", "padding", "border", "margin"],
+        },
         quiz: [
           {
             question: "Urutan lapisan box model dari dalam ke luar adalah?",
@@ -1505,6 +1608,13 @@ p {
               needle: "24px",
             },
           ],
+        },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Beri jarak di DALAM kotak, antara isi dan garis tepinya.",
+          code: ".kotak {\n  ____: 16px;\n}",
+          options: ["padding", "margin", "border", "outline"],
+          answer: 0,
         },
         quiz: [
           {
@@ -1611,6 +1721,13 @@ p {
             { label: "Ada properti padding di kodemu", kind: "code", needle: "padding" },
           ],
         },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Ubah span jadi tampil satu baris penuh seperti div.",
+          code: "span {\n  display: ____;\n}",
+          options: ["block", "inline", "none", "flex"],
+          answer: 0,
+        },
         quiz: [
           {
             question: "Elemen block berbeda dari inline karena?",
@@ -1715,6 +1832,13 @@ p {
               needle: "align-items",
             },
           ],
+        },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Ratakan item flex secara horizontal ke tengah.",
+          code: ".wadah {\n  display: flex;\n  ____: center;\n}",
+          options: ["justify-content", "align-items", "text-align", "flex-direction"],
+          answer: 0,
         },
         quiz: [
           {
@@ -1823,6 +1947,13 @@ h1 {
               needle: "grid-column",
             },
           ],
+        },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Properti apa yang membuat tiga kolom sama lebar di grid?",
+          code: ".wadah {\n  display: grid;\n  ____: 1fr 1fr 1fr;\n}",
+          options: ["grid-template-columns", "grid-template-rows", "grid-gap", "grid-column"],
+          answer: 0,
         },
         quiz: [
           {
@@ -1939,6 +2070,13 @@ p {
               needle: "font-size",
             },
           ],
+        },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Sembunyikan menu saat layar kecil (600px atau kurang).",
+          code: "@media (max-width: 600px) {\n  .menu {\n    display: ____;\n  }\n}",
+          options: ["none", "block", "flex", "grid"],
+          answer: 0,
         },
         quiz: [
           {
@@ -2067,6 +2205,13 @@ h1 {
             },
           ],
         },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Atur durasi transisi jadi 2 detik.",
+          code: ".kotak {\n  ____: 2s;\n}",
+          options: ["transition-duration", "transition-delay", "transform", "animation-name"],
+          answer: 0,
+        },
         quiz: [
           {
             question: "Di mana transition sebaiknya ditulis?",
@@ -2172,6 +2317,11 @@ console.log("Halo, " + nama + "! Selamat belajar JavaScript.");`,
             { label: "Teks digabung dengan operator +", kind: "code", needle: "+" },
           ],
         },
+        tapExercise: {
+          kind: "order",
+          prompt: "Susun kode JavaScript di dalam tag script yang benar.",
+          blocks: ["<script>", "let nama = \"Iksan\";", "console.log(nama);", "</script>"],
+        },
         quiz: [
           {
             question: "Apa peran utama JavaScript di sebuah website?",
@@ -2266,6 +2416,13 @@ console.log(namaSiswa + " mendapat skor " + skor);`,
             { label: "Ada variabel let di kodemu", kind: "code", needle: "let" },
             { label: "Ada perkalian dengan operator *", kind: "code", needle: "*" },
           ],
+        },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Buat variabel yang isinya TIDAK BOLEH diubah lagi.",
+          code: "____ nama = \"Iksan\";",
+          options: ["const", "let", "var", "function"],
+          answer: 0,
         },
         quiz: [
           {
@@ -2364,6 +2521,13 @@ console.log(typeof sudahLulus);`,
             { label: "Ada nilai boolean true di kodemu", kind: "code", needle: "true" },
           ],
         },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Isi umur sebagai ANGKA, bukan teks.",
+          code: "let umur = ____;",
+          options: ["20", "\"20\"", "true", "null"],
+          answer: 0,
+        },
         quiz: [
           {
             question: 'Apa hasil dari typeof "20"?',
@@ -2459,6 +2623,13 @@ console.log(a === 10 && b < 5);`,
             { label: "Ada perkalian dengan operator *", kind: "code", needle: "*" },
             { label: "Ada operator logika &&", kind: "code", needle: "&&" },
           ],
+        },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Operator apa yang membuat 10 dibagi 3 bersisa 1?",
+          code: "let hasil = 10 ____ 3; // 1",
+          options: ["%", "+", "-", "*"],
+          answer: 0,
         },
         quiz: [
           {
@@ -2559,6 +2730,11 @@ if (nilai >= 90) {
             { label: "Ada perbandingan >= di kodemu", kind: "code", needle: ">=" },
           ],
         },
+        tapExercise: {
+          kind: "order",
+          prompt: "Susun percabangan umur yang benar.",
+          blocks: ["if (umur >= 17) {", "console.log(\"Boleh masuk\");", "} else {", "console.log(\"Belum boleh\");", "}"],
+        },
         quiz: [
           {
             question: "Kapan blok kode di dalam if dijalankan?",
@@ -2652,6 +2828,13 @@ if (nilai >= 90) {
             { label: "Ada continue di kodemu", kind: "code", needle: "continue" },
             { label: "Ada console.log di kodemu", kind: "code", needle: "console.log" },
           ],
+        },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Lengkapi loop supaya i bertambah satu tiap putaran.",
+          code: "for (let i = 0; i < 3; ____) {\n  console.log(i);\n}",
+          options: ["i++", "i--", "i = 0", "i + 1"],
+          answer: 0,
         },
         quiz: [
           {
@@ -2749,6 +2932,11 @@ console.log("Luasnya " + luas);`,
             { label: "Fungsi sapa dipanggil di kodemu", kind: "code", needle: "sapa(" },
           ],
         },
+        tapExercise: {
+          kind: "order",
+          prompt: "Susun definisi fungsi lalu panggil fungsinya.",
+          blocks: ["function sapa(nama) {", "return \"Halo \" + nama;", "}", "sapa(\"Iksan\");"],
+        },
         quiz: [
           {
             question: "Apa gunanya return di dalam fungsi?",
@@ -2845,6 +3033,13 @@ console.log(hurufBesar);`,
             { label: "Ada operator sisa bagi % di kodemu", kind: "code", needle: "%" },
             { label: "Ada console.log di kodemu", kind: "code", needle: "console.log" },
           ],
+        },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Indeks array dimulai dari 0. Indeks berapa untuk \"jeruk\"?",
+          code: "let buah = [\"apel\", \"jeruk\"];\nconsole.log(buah[____]); // jeruk",
+          options: ["1", "0", "2", "-1"],
+          answer: 0,
         },
         quiz: [
           {
@@ -2944,6 +3139,13 @@ console.log(siswa.nama + " kelas " + siswa.kelas + ", umur " + siswa.umur);`,
             { label: "Ada console.log di kodemu", kind: "code", needle: "console.log" },
           ],
         },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Baca properti nama dari object siswa.",
+          code: "let siswa = { nama: \"Iksan\", umur: 20 };\nconsole.log(siswa.____); // Iksan",
+          options: ["nama", "umur", "siswa", "20"],
+          answer: 0,
+        },
         quiz: [
           {
             question: "Bagaimana cara mengakses properti nama dari object siswa?",
@@ -3037,6 +3239,13 @@ console.log(judul.textContent);`,
             { label: "Ada textContent di kodemu", kind: "code", needle: "textContent" },
             { label: "Ada console.log di kodemu", kind: "code", needle: "console.log" },
           ],
+        },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Method apa yang memilih elemen berdasarkan id?",
+          code: "document.____(\"pesan\").textContent = \"Halo\";",
+          options: ["getElementById", "querySelector", "getElement", "findById"],
+          answer: 0,
         },
         quiz: [
           {
@@ -3132,6 +3341,13 @@ tombol.addEventListener("click", function () {
             { label: "Ada addEventListener di kodemu", kind: "code", needle: "addEventListener" },
             { label: "Ada event click di kodemu", kind: "code", needle: "click" },
           ],
+        },
+        tapExercise: {
+          kind: "blank",
+          prompt: "Method apa yang memasang pendengar event klik pada tombol?",
+          code: "tombol.____(\"click\", () => {\n  alert(\"Diklik!\");\n});",
+          options: ["addEventListener", "onClick", "addEvent", "listen"],
+          answer: 0,
         },
         quiz: [
           {
@@ -3229,6 +3445,11 @@ ambilData();`,
             { label: "Ada await di kodemu", kind: "code", needle: "await" },
             { label: "Ada fetch di kodemu", kind: "code", needle: "fetch(" },
           ],
+        },
+        tapExercise: {
+          kind: "order",
+          prompt: "Susun baris kode sesuai urutan yang muncul di console (yang muncul duluan di atas).",
+          blocks: ["console.log(\"A\");", "console.log(\"C\");", "setTimeout(() => console.log(\"B\"), 0);"],
         },
         quiz: [
           {
