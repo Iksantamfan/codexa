@@ -1,15 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Card, SectionTitle } from "@/components/ui";
 import { getLesson } from "@/lib/curriculum";
 import { getBugCase } from "@/lib/bug-cases";
+import { parseLessonKey } from "@/lib/review";
 import {
   loadErrorLog,
   weekRangeLabel,
   weekTotal,
   weeklySummary,
+  ERROR_LOG_KEY,
   type WeeklyPatternRow,
 } from "@/lib/error-patterns";
 
@@ -28,18 +30,43 @@ export default function ErrorPatternCard() {
   const [showAll, setShowAll] = useState(false);
 
   // Muat log setelah mount supaya HTML server dan hasil hydrate
-  // pertama tetap sama.
+  // pertama tetap sama. Dengarkan juga perubahan dari tab lain.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    const log = loadErrorLog();
-    setRows(weeklySummary(log));
-    setTotal(weekTotal(log));
-    setWeekLabel(weekRangeLabel());
+    const reload = () => {
+      const log = loadErrorLog();
+      setRows(weeklySummary(log));
+      setTotal(weekTotal(log));
+      setWeekLabel(weekRangeLabel());
+    };
+    reload();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === ERROR_LOG_KEY) reload();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  if (rows === null) return null;
-  const visible = showAll ? rows : rows.slice(0, 3);
+  // Selesaikan getLesson/getBugCase sekali per baris, bukan tiap render:
+  // sebelumnya getLesson dipanggil per baris di dalam map tiap render.
+  const visibleRows = useMemo(() => {
+    if (rows === null) return null;
+    const visible = showAll ? rows : rows.slice(0, 3);
+    return visible.map((row) => {
+      const parsed = parseLessonKey(row.lessonKey);
+      const found = parsed
+        ? getLesson(parsed.pathId, parsed.lessonId)
+        : undefined;
+      const bugCase = row.pattern.bugCaseId
+        ? getBugCase(row.pattern.bugCaseId)
+        : undefined;
+      return { row, found, bugCase };
+    });
+  }, [rows, showAll]);
+
+  if (rows === null || visibleRows === null) return null;
+  const visible = visibleRows;
   const hasMore = rows.length > 3;
 
   return (
@@ -68,14 +95,7 @@ export default function ErrorPatternCard() {
               Total {total} kesalahan tercatat minggu ini.
             </p>
             <ol className="mt-4 space-y-5">
-              {visible.map((row, i) => {
-                const found = getLesson(
-                  row.lessonKey.split("/")[0] ?? "",
-                  row.lessonKey.split("/")[1] ?? "",
-                );
-                const bugCase = row.pattern.bugCaseId
-                  ? getBugCase(row.pattern.bugCaseId)
-                  : undefined;
+              {visible.map(({ row, found, bugCase }, i) => {
                 return (
                   <li
                     key={row.pattern.id}

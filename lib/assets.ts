@@ -294,8 +294,81 @@ export const PALETTES: string[] = [
 ];
 
 /** Markup svg lengkap untuk ikon, stroke mengikuti warna teks sekitar. */
+/**
+ * Validasi ketat isi dalam tag svg ikon sebelum dirender lewat
+ * dangerouslySetInnerHTML. Hanya elemen gambar dasar dan atribut
+ * geometri yang diizinkan; script, event handler, href, style, dan
+ * elemen asing ditolak. Mengembalikan isi yang sudah dibersihkan,
+ * atau null kalau ada yang tidak diizinkan.
+ */
+const SAFE_SVG_TAGS = new Set([
+  "path",
+  "circle",
+  "rect",
+  "line",
+  "polyline",
+  "polygon",
+  "ellipse",
+  "g",
+]);
+const SAFE_SVG_ATTRS = new Set([
+  "d",
+  "cx",
+  "cy",
+  "r",
+  "rx",
+  "ry",
+  "x",
+  "y",
+  "x1",
+  "y1",
+  "x2",
+  "y2",
+  "width",
+  "height",
+  "points",
+  "fill",
+  "stroke",
+  "stroke-width",
+  "stroke-linecap",
+  "stroke-linejoin",
+  "transform",
+  "opacity",
+]);
+
+export function sanitizeSvgInner(inner: string): string | null {
+  const lower = inner.toLowerCase();
+  if (
+    lower.includes("<script") ||
+    lower.includes("<foreignobject") ||
+    lower.includes("<animate") ||
+    lower.includes("<use") ||
+    lower.includes("<image") ||
+    lower.includes("<iframe") ||
+    lower.includes("javascript:") ||
+    lower.includes(" on") ||
+    /url\s*\(/i.test(inner)
+  ) {
+    return null;
+  }
+  const tagPattern = /<\/?([a-zA-Z][a-zA-Z0-9-]*)([^>]*)>/g;
+  let match: RegExpExecArray | null;
+  while ((match = tagPattern.exec(inner)) !== null) {
+    const tag = match[1].toLowerCase();
+    if (!SAFE_SVG_TAGS.has(tag)) return null;
+    const attrs = match[2];
+    const attrPattern = /([a-zA-Z-]+)\s*=/g;
+    let attr: RegExpExecArray | null;
+    while ((attr = attrPattern.exec(attrs)) !== null) {
+      if (!SAFE_SVG_ATTRS.has(attr[1].toLowerCase())) return null;
+    }
+  }
+  return inner;
+}
+
 export function iconMarkup(icon: AssetIcon): string {
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icon.inner}</svg>`;
+  const inner = sanitizeSvgInner(icon.inner) ?? "";
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
 }
 
 /**
@@ -304,7 +377,8 @@ export function iconMarkup(icon: AssetIcon): string {
  * garis dibekukan ke warna tinta (#221d33), bukan currentColor.
  */
 export function iconDataUri(icon: AssetIcon): string {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#221d33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${icon.inner}</svg>`;
+  const inner = sanitizeSvgInner(icon.inner) ?? "";
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#221d33" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 

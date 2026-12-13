@@ -22,6 +22,7 @@ import {
   type PortfolioThemeId,
   type PortfolioWork,
 } from "@/lib/portfolio";
+import { copyText } from "@/lib/clipboard";
 import {
   getPortfolioUserId,
   isSlugAvailable,
@@ -136,7 +137,7 @@ export default function PortfolioSettings({
     const finalSlug = slug.trim().toLowerCase();
     if (!isValidSlug(finalSlug)) {
       setError(
-        "Nama tautan harus 3 sampai 30 karakter, huruf kecil, angka, atau strip, dan tidak boleh diawali atau diakhiri strip.",
+        "Nama tautan harus 1 sampai 30 karakter, huruf kecil, angka, atau strip, dan tidak boleh diawali atau diakhiri strip.",
       );
       return;
     }
@@ -153,7 +154,11 @@ export default function PortfolioSettings({
     }
     const works: PortfolioWork[] = Array.from(selected)
       .map((key) => {
-        const [kind, id] = key.split(":");
+        // Pisah di ":" pertama saja: id karya bisa saja mengandung ":".
+        const sep = key.indexOf(":");
+        if (sep < 0) return null;
+        const kind = key.slice(0, sep);
+        const id = key.slice(sep + 1);
         if ((kind === "project" || kind === "challenge") && id) {
           return { kind, id };
         }
@@ -173,12 +178,18 @@ export default function PortfolioSettings({
     const result = await upsertPortfolio(userId, data);
     setSaving(false);
     if (!result.ok) {
+      // Termasuk bentrok slug yang baru ketahuan di server (unique
+      // constraint), karena cek isSlugAvailable sebelumnya bisa
+      // keduluan pengguna lain.
       setError(result.message);
       return;
     }
+    // Baca status lama sebelum setExisting: state belum berubah saat
+    // baris ini jalan, jadi pesan sukses ditentukan dari flag lokal.
+    const wasExisting = existing !== null;
     setExisting(data);
     setMessage(
-      existing
+      wasExisting
         ? "Portofolio berhasil diperbarui."
         : "Portofolio berhasil diterbitkan.",
     );
@@ -201,8 +212,12 @@ export default function PortfolioSettings({
     if (!publicUrl) return;
     setCopying(true);
     try {
-      await navigator.clipboard.writeText(publicUrl);
-      setCopyNote("Tautan berhasil disalin.");
+      const ok = await copyText(publicUrl);
+      setCopyNote(
+        ok
+          ? "Tautan berhasil disalin."
+          : "Tautan gagal disalin, salin manual dari alamat di atas.",
+      );
     } catch {
       setCopyNote("Tautan gagal disalin, salin manual dari alamat di atas.");
     }
@@ -340,7 +355,7 @@ export default function PortfolioSettings({
                     />
                   </div>
                   <p className="mt-1.5 text-xs text-muted">
-                    3 sampai 30 karakter, huruf kecil, angka, atau strip.
+                    1 sampai 30 karakter, huruf kecil, angka, atau strip.
                     {suggestedSlug && !slug
                       ? ` Saran dari namamu: ${suggestedSlug}.`
                       : ""}
@@ -562,7 +577,7 @@ export default function PortfolioSettings({
             <button
               type="button"
               onClick={handlePublish}
-              disabled={saving || loading}
+              disabled={saving || loading || !loaded}
               className="min-h-11 rounded-lg bg-accent px-5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong disabled:opacity-60"
             >
               {saving

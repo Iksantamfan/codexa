@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { LessonExample, LessonPrediction } from "@/lib/curriculum";
 import {
   CSS_SAMPLE_BODY,
@@ -26,13 +26,28 @@ export default function PredictResult({
   const [revealed, setRevealed] = useState(false);
   const [actualText, setActualText] = useState<string | null>(null);
   const [srcDoc, setSrcDoc] = useState<string | null>(null);
+  const jsIframeRef = useRef<HTMLIFrameElement | null>(null);
   const isJs = example.language === "javascript";
   const isCorrect = revealed && selected === prediction.answer;
   const correctOption = prediction.options[prediction.answer] ?? "";
 
+  // Kalau contoh berganti (pelajaran lain), hasil lama tidak boleh
+  // tertinggal: reset tebakan dan output.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    setSelected(null);
+    setRevealed(false);
+    setActualText(null);
+    setSrcDoc(null);
+  }, [example.code, example.language, prediction.prompt]);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
   // Tangkap output console dari iframe contoh (hanya JavaScript).
+  // Pesan hanya diterima dari iframe komponen ini, bukan dari
+  // iframe lain di halaman yang memakai source yang sama.
   useEffect(() => {
     const handler = (event: MessageEvent) => {
+      if (event.source !== jsIframeRef.current?.contentWindow) return;
       const data = event.data as {
         source?: string;
         type?: string;
@@ -183,6 +198,7 @@ export default function PredictResult({
       ) : null}
       {revealed && isJs ? (
         <iframe
+          ref={jsIframeRef}
           title="Jalankan contoh JavaScript"
           aria-hidden="true"
           tabIndex={-1}

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useProgress } from "@/components/ProgressProvider";
 import { Badge, Card } from "@/components/ui";
 import CodeBlock from "@/components/CodeBlock";
@@ -71,6 +71,12 @@ export default function LessonContent({
   // tetap sama.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
+    // Reset dulu di awal efek: sebelumnya exerciseDone/tapDone/quizScore
+    // tidak pernah di-reset saat pindah pelajaran, jadi status pelajaran
+    // lama bisa terbawa ke pelajaran baru.
+    setExerciseDone(false);
+    setTapDone(false);
+    setQuizScore(null);
     setNarratedLine(null);
     try {
       if (window.localStorage.getItem(`codexa-exercise-done-${lessonKey}`) === "1") {
@@ -90,7 +96,9 @@ export default function LessonContent({
     }
     const prevQuiz = loadQuizLocal(path.id, lesson.id);
     if (prevQuiz) setQuizScore({ score: prevQuiz.score, total: prevQuiz.total });
-  }, [lessonKey, path.id, lesson.id, lesson.tapExercise]);
+    // lesson.tapExercise adalah objek baru tiap render parent; kehadiran
+    // latihan tap sudah tercakup di lessonKey, jadi tidak masuk dep.
+  }, [lessonKey, path.id, lesson.id]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // Mode Satu Tangan: daftarkan navigasi pelajaran ke bilah bawah.
@@ -98,7 +106,10 @@ export default function LessonContent({
   // bawah hanya memberi jalan pintas yang gampang dijangkau jempol.
   const prevHref = prev ? `/learn/${prev.path.id}/${prev.lesson.id}` : null;
   const nextHref = next ? `/learn/${next.path.id}/${next.lesson.id}` : null;
-  useEffect(() => {
+  // Aksi di-memo supaya register tidak dipanggil ulang dengan array
+  // baru tiap render; registerOneHandActions sendiri sudah mengganti
+  // (Map.set), bukan menambah, jadi tidak ada listener bocor.
+  const oneHandActions = useMemo(() => {
     const actions = [];
     if (prevHref) {
       actions.push({
@@ -116,9 +127,12 @@ export default function LessonContent({
         href: nextHref,
       });
     }
-    registerOneHandActions("lesson-nav", actions);
-    return () => unregisterOneHandActions("lesson-nav");
+    return actions;
   }, [prevHref, nextHref]);
+  useEffect(() => {
+    registerOneHandActions("lesson-nav", oneHandActions);
+    return () => unregisterOneHandActions("lesson-nav");
+  }, [oneHandActions]);
 
   return (
     <div className="flex flex-col gap-6">
@@ -171,9 +185,9 @@ export default function LessonContent({
                   <h2 className="text-lg font-bold tracking-tight text-ink">
                     {section.heading}
                   </h2>
-                  {section.paragraphs.map((paragraph) => (
+                  {section.paragraphs.map((paragraph, pi) => (
                     <p
-                      key={paragraph.slice(0, 32)}
+                      key={`${section.heading}-${pi}`}
                       className="mt-2.5 text-sm leading-relaxed text-ink-soft sm:text-base"
                     >
                       {paragraph}
@@ -189,7 +203,7 @@ export default function LessonContent({
                     <CodeBlock
                       language={lesson.example.language}
                       code={lesson.example.code}
-                      filename={EXAMPLE_FILENAME[lesson.example.language]}
+                      filename={EXAMPLE_FILENAME[lesson.example.language] ?? "contoh.txt"}
                       activeLine={narratedLine}
                     />
                   </div>
@@ -264,6 +278,7 @@ export default function LessonContent({
 
           {lesson.quiz ? (
             <KnowledgeCheck
+              key={lessonKey}
               quiz={lesson.quiz}
               pathId={path.id}
               lessonId={lesson.id}

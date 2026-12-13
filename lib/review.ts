@@ -20,12 +20,21 @@
  *   ulang tidak ikut pindah perangkat dan sama untuk tamu maupun akun.
  */
 
+import { getLesson } from "@/lib/curriculum";
+import {
+  addDaysLocal,
+  daysBetweenLocal,
+  isDateStr,
+  todayLocalKey,
+} from "@/lib/date";
+
 export const REVIEW_KEY = "codexa-review-v1";
 /** Butir jatuh tempo paling banyak yang ditampilkan di kartu. */
 export const REVIEW_MAX_DUE = 5;
 /** Jarak ulang dalam hari per level baru: level 1 tiga hari, dan seterusnya. */
 export const REVIEW_INTERVALS = [1, 3, 7, 14];
-export const REVIEW_MAX_LEVEL = 3;
+/** Level tertinggi, selalu indeks terakhir interval (bukan angka terpisah). */
+export const REVIEW_MAX_LEVEL = REVIEW_INTERVALS.length - 1;
 /** Latihan dianggap sulit setelah gagal berurutan sebanyak ini. */
 export const EXERCISE_FAIL_THRESHOLD = 3;
 
@@ -55,33 +64,19 @@ export type ReviewState = {
   exerciseFails: Record<string, number>;
 };
 
-/** Tanggal hari ini sebagai YYYY-MM-DD, mengikuti pola kode lain. */
+/** Tanggal hari ini sebagai YYYY-MM-DD, di zona lokal perangkat. */
 export function todayStr(date: Date = new Date()): string {
-  return date.toISOString().slice(0, 10);
+  return todayLocalKey(date);
 }
 
-function isDateStr(value: unknown): value is string {
-  return (
-    typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-    !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
-  );
-}
-
-/** Tambah hari ke tanggal YYYY-MM-DD, dihitung dalam UTC. */
+/** Tambah hari ke tanggal YYYY-MM-DD, dihitung di kalender lokal. */
 export function addDays(dateStr: string, days: number): string {
-  const base = Date.parse(`${dateStr}T00:00:00Z`);
-  if (Number.isNaN(base)) return dateStr;
-  return new Date(base + days * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
+  return addDaysLocal(dateStr, days);
 }
 
 /** Selisih hari dari a ke b (b - a), bisa negatif. */
 export function daysBetween(a: string, b: string): number {
-  const tA = Date.parse(`${a}T00:00:00Z`);
-  const tB = Date.parse(`${b}T00:00:00Z`);
-  if (Number.isNaN(tA) || Number.isNaN(tB)) return 0;
-  return Math.round((tB - tA) / (24 * 60 * 60 * 1000));
+  return daysBetweenLocal(a, b);
 }
 
 export function emptyReview(): ReviewState {
@@ -191,6 +186,12 @@ export function recordQuizWrong(
   today: string = todayStr(),
 ): ReviewState {
   if (!parseLessonKey(lessonKey) || questionIndex < 0) return state;
+  // Tolak indeks di luar jumlah soal kuis pelajaran itu.
+  const parsed = parseLessonKey(lessonKey);
+  const quizLength = parsed
+    ? (getLesson(parsed.pathId, parsed.lessonId)?.lesson.quiz?.length ?? 0)
+    : 0;
+  if (questionIndex >= quizLength) return state;
   const id = quizItemId(lessonKey, questionIndex);
   const existing = state.items.find((item) => item.id === id);
   const item: ReviewItem = {
@@ -226,9 +227,23 @@ export function recordExerciseFail(
   const fails = (state.exerciseFails[lessonKey] ?? 0) + 1;
   const exerciseFails = { ...state.exerciseFails, [lessonKey]: fails };
   const id = exerciseItemId(lessonKey);
-  const exists = state.items.some((item) => item.id === id);
-  if (fails < EXERCISE_FAIL_THRESHOLD || exists) {
+  const existing = state.items.find((item) => item.id === id);
+  if (fails < EXERCISE_FAIL_THRESHOLD) {
     return { ...state, exerciseFails };
+  }
+  if (existing) {
+    // Gagal lagi setelah butir sudah ada: jadwal diulang dari awal dan
+    // hasil terakhir diperbarui, sebelumnya butir lama dibiarkan apa adanya.
+    const updated: ReviewItem = {
+      ...existing,
+      level: 0,
+      due: addDays(today, REVIEW_INTERVALS[0]),
+      lastResult: "wrong",
+    };
+    return {
+      items: state.items.map((item) => (item.id === id ? updated : item)),
+      exerciseFails,
+    };
   }
   const item: ReviewItem = {
     id,

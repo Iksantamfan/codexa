@@ -35,6 +35,7 @@ import {
 } from "@/lib/workspace-sync";
 import {
   registerOneHandActions,
+  setOneHandGroupActive,
   unregisterOneHandActions,
 } from "@/lib/one-hand";
 import PreviewSizeSelector from "./PreviewSizeSelector";
@@ -80,14 +81,16 @@ export default function Workspace() {
 
   // Mode Satu Tangan: daftarkan pengalih Editor/Preview ke bilah bawah.
   // Tab mobile di atas tetap ada; bilah bawah hanya memberi jalan
-  // pintas yang gampang dijangkau jempol.
+  // pintas yang gampang dijangkau jempol. Pendaftaran cukup sekali;
+  // penanda aktif diperbarui lewat setOneHandGroupActive supaya tidak
+  // daftar ulang tiap mobileView berubah.
   useEffect(() => {
     registerOneHandActions("workspace-view", [
       {
         id: "view-editor",
         label: "Editor",
         kind: "view",
-        active: mobileView === "editor",
+        active: false,
         onClick: () => setMobileView("editor"),
       },
       {
@@ -95,11 +98,21 @@ export default function Workspace() {
         label: "Preview",
         kind: "view",
         primary: true,
-        active: mobileView === "preview",
+        active: false,
         onClick: () => setMobileView("preview"),
       },
     ]);
     return () => unregisterOneHandActions("workspace-view");
+  }, []);
+  useEffect(() => {
+    setOneHandGroupActive(
+      "workspace-view",
+      mobileView === "editor"
+        ? "view-editor"
+        : mobileView === "preview"
+          ? "view-preview"
+          : null,
+    );
   }, [mobileView]);
   const [explorerWidth, setExplorerWidth] = useState(220);
   const [previewWidth, setPreviewWidth] = useState(380);
@@ -125,6 +138,14 @@ export default function Workspace() {
 
   const userIdRef = useRef<string | null>(null);
   const loadedRef = useRef(false);
+  // Edit lokal selama init: kalau pengguna mengetik sebelum file
+  // remote selesai dimuat, file remote tidak boleh menimpa edit itu.
+  const hasLocalEditsRef = useRef(false);
+  // Setelah init, autosave pertama hanya tulis localStorage, jangan
+  // upsert massal semua file ke server.
+  const justLoadedRef = useRef(false);
+  // Pemicu inspeksi: true hanya setelah tombol "Lihat nilai" ditekan.
+  const inspectArmedRef = useRef(false);
   const [isDesktop, setIsDesktop] = useState(false);
   // Laboratorium Sensor HP: ref iframe preview untuk meneruskan
   // kejadian sensor (goyang, miring) ke kode siswa di preview.
@@ -227,16 +248,26 @@ export default function Workspace() {
         setFiles(local);
         await Promise.all(local.map((f) => upsertRemoteFile(uid, f)));
         setSyncNote("Tersimpan di akun kamu, bisa dibuka di perangkat lain.");
+      } else if (hasLocalEditsRef.current) {
+        // Pengguna sudah mengetik selama init: pakai file lokal
+        // supaya editnya tidak tertimpa file remote.
+        setFiles(local);
+        saveLocalFiles(local);
+        setSyncNote("Ada perubahan lokal yang belum tersinkron.");
       } else {
         setFiles(remote);
         saveLocalFiles(remote);
         setSyncNote("Dimuat dari akun kamu.");
       }
-      const list = remote && remote.length > 0 ? remote : local;
+      const list =
+        remote && remote.length > 0 && !hasLocalEditsRef.current
+          ? remote
+          : local;
       setOpenIds(list.map((f) => f.id));
       setActiveId(list[0]?.id ?? null);
       setSaveState("tersimpan");
       loadedRef.current = true;
+      justLoadedRef.current = true;
     }
     init();
     return () => {
@@ -251,7 +282,11 @@ export default function Workspace() {
     const timer = window.setTimeout(async () => {
       saveLocalFiles(files);
       const uid = userIdRef.current;
-      if (uid) {
+      // Tepat setelah init, jangan upsert massal: file yang baru
+      // dimuat dari server tidak perlu diunggah ulang.
+      if (justLoadedRef.current) {
+        justLoadedRef.current = false;
+      } else if (uid) {
         await Promise.all(files.map((f) => upsertRemoteFile(uid, f)));
       }
       setSaveTime(
@@ -267,24 +302,56 @@ export default function Workspace() {
 
   // Preview: bangun ulang 600ms setelah perubahan berhenti.
   // inspectExpr sengaja bukan dep: mengetik ekspresi tidak boleh
-  // membangun ulang preview, hanya tombol "Lihat nilai" (inspectNonce).
+  // membangun ulang preview. Ekspresi hanya dieksekusi kalau
+  // inspectArmedRef true, yaitu setelah tombol "Lihat nilai"
+  // ditekan; rebuild karena highlightPath atau edit file tidak
+  // ikut mengeksekusi ekspresi.
   useEffect(() => {
     if (files === null) return;
     const timer = window.setTimeout(() => {
+      const includeInspect = inspectArmedRef.current;
+      inspectArmedRef.current = false;
       const { srcDoc, note } = buildPreviewDoc(files, activeFile, {
         highlightPath,
-        inspectExpr: inspectExpr.trim() ? inspectExpr : undefined,
+        inspectExpr:
+          includeInspect && inspectExpr.trim() ? inspectExpr : undefined,
       });
       setPreviewDoc(srcDoc);
       setPreviewNote(note);
     }, 600);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [files, activeFile, previewNonce, highlightPath, inspectNonce]);
+  }, [files, activeFile, previewNonce, inspectNonce]);
 
-  // Tangkap console.log / error dari iframe preview.
+  // Sorotan berubah: kirim jalur ke preview lewat postMessage, jangan
+  // bangun ulang iframe (dulu tiap klik simpul DOM memuat ulang
+  // preview). highlightPath sengaja bukan dep efek preview di atas.
+  const highlightPathRef = useRef<number[] | null>(null);
+  useEffect(() => {
+    highlightPathRef.current = highlightPath;
+  });
+  const postHighlight = useCallback(() => {
+    try {
+      previewIframeRef.current?.contentWindow?.postMessage(
+        { source: "codexa-highlight", path: highlightPathRef.current ?? [] },
+        "*",
+      );
+    } catch {
+      // Iframe belum siap, sorotan diterapkan saat load berikutnya.
+    }
+  }, []);
+  useEffect(() => {
+    if (!previewDoc) return;
+    postHighlight();
+  }, [highlightPath, previewDoc, postHighlight]);
+
+  // Tangkap console.log / error dari iframe preview. Pesan HANYA
+  // diterima dari iframe preview ini: origin iframe srcDoc adalah
+  // "null" dan event.source harus contentWindow iframe.
   useEffect(() => {
     const handler = (event: MessageEvent) => {
+      if (event.origin !== "null") return;
+      if (event.source !== previewIframeRef.current?.contentWindow) return;
       const data = event.data as
         | {
             source?: string;
@@ -345,6 +412,7 @@ export default function Workspace() {
   }, []);
 
   const updateContent = useCallback((id: string, content: string) => {
+    hasLocalEditsRef.current = true;
     setFiles((prev) =>
       prev === null
         ? prev
@@ -532,12 +600,22 @@ export default function Workspace() {
     setOpenIds(starters.map((f) => f.id));
     setActiveId(starters[0]?.id ?? null);
     setConsoleLines([]);
+    consoleId = 0;
     setConsoleValues([]);
     setInspectResult(null);
     setHighlightPath(null);
     setSelectedKey(null);
     setConfirmReset(false);
   }, [files]);
+
+  // Bersihkan listener drag kalau komponen dilepas saat drag berjalan.
+  const dragCleanupRef = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.();
+      dragCleanupRef.current = null;
+    };
+  }, []);
 
   const onDragStart = useCallback(
     (
@@ -552,7 +630,9 @@ export default function Workspace() {
       const up = () => {
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
+        dragCleanupRef.current = null;
       };
+      dragCleanupRef.current = up;
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
     },
@@ -709,7 +789,7 @@ export default function Workspace() {
                     setRenameValue(f.name);
                     setNameError("");
                   }}
-                  className="flex min-h-8 min-w-8 items-center justify-center rounded-md text-xs text-muted hover:bg-surface hover:text-ink lg:hidden lg:group-hover:flex"
+                  className="flex min-h-8 min-w-8 items-center justify-center rounded-md text-xs text-muted hover:bg-surface hover:text-ink lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:focus-visible:opacity-100"
                 >
                   Ubah
                 </button>
@@ -735,7 +815,7 @@ export default function Workspace() {
                     type="button"
                     aria-label={`Hapus ${f.name}`}
                     onClick={() => setDeleteId(f.id)}
-                    className="flex min-h-8 min-w-8 items-center justify-center rounded-md text-xs text-muted hover:bg-danger-soft hover:text-danger lg:hidden lg:group-hover:flex"
+                    className="flex min-h-8 min-w-8 items-center justify-center rounded-md text-xs text-muted hover:bg-danger-soft hover:text-danger lg:opacity-0 lg:group-hover:opacity-100 lg:group-focus-within:opacity-100 lg:focus-visible:opacity-100"
                   >
                     Hapus
                   </button>
@@ -854,6 +934,7 @@ export default function Workspace() {
             title="Preview hasil kode workspace"
             sandbox="allow-scripts"
             srcDoc={previewDoc}
+            onLoad={postHighlight}
             className="h-full w-full bg-white"
           />
         </ResponsivePreviewFrame>
@@ -875,7 +956,10 @@ export default function Workspace() {
         </span>
         <button
           type="button"
-          onClick={() => setConsoleLines([])}
+          onClick={() => {
+            setConsoleLines([]);
+            consoleId = 0;
+          }}
           className="min-h-8 rounded-md px-2 text-xs font-medium text-white/70 hover:bg-white/10 hover:text-white"
         >
           Bersihkan
@@ -916,9 +1000,18 @@ export default function Workspace() {
     files?.find((f) => f.language === "html") ??
     null;
 
+  // Pohon DOM untuk DevToolsPanel: versi debounce 500ms dari isi
+  // index.html, supaya tiap ketikan tidak memicu parse ulang pohon.
+  const [devTreeHtml, setDevTreeHtml] = useState<string | null>(null);
+  useEffect(() => {
+    const content = htmlFile?.content ?? null;
+    const timer = window.setTimeout(() => setDevTreeHtml(content), 500);
+    return () => window.clearTimeout(timer);
+  }, [htmlFile?.content]);
+
   const devToolsPanel = (
     <DevToolsPanel
-      treeHtml={htmlFile?.content ?? null}
+      treeHtml={devTreeHtml}
       treeNote="Buat file index.html untuk melihat pohon DOM di sini."
       selectedKey={selectedKey}
       onSelectNode={(node: DomNode) => {
@@ -934,7 +1027,10 @@ export default function Workspace() {
       inspectExpr={inspectExpr}
       onInspectExprChange={setInspectExpr}
       onInspectRun={() => {
-        if (inspectExpr.trim()) setInspectNonce((n) => n + 1);
+        if (inspectExpr.trim()) {
+          inspectArmedRef.current = true;
+          setInspectNonce((n) => n + 1);
+        }
       }}
       inspectSupported
     />

@@ -8,6 +8,11 @@ import type { ChallengeTest } from "./challenges";
  * membandingkan potongan kode, test "text" membandingkan teks hasil
  * render yang dihitung di thread utama dan dikirim ke worker.
  * Lolos hanya kalau semua test lolos, tidak ada sukses palsu.
+ *
+ * Anti-curang: tiap penilaian memakai nonce acak yang dikirim ke
+ * worker dan harus dikembalikan di pesan "done"; pesan tanpa nonce
+ * yang cocok diabaikan, jadi kode pengguna di worker tidak bisa
+ * memalsukan hasil dengan postMessage sendiri.
  */
 
 export type GradeResult = {
@@ -23,24 +28,64 @@ self.onmessage = function (e) {
   var code = data.code || "";
   var renderedText = data.renderedText || "";
   var tests = data.tests || [];
+  var nonce = data.nonce || "";
   function fmt(v) {
     try { return typeof v === "object" ? JSON.stringify(v) : String(v); }
     catch (err) { return String(v); }
   }
+  // Bandingkan dua nilai secara mendalam: urutan kunci objek tidak
+  // penting, NaN sama dengan NaN. JSON.stringify mentah gagal untuk
+  // keduanya (urutan kunci dan NaN jadi null).
   function same(a, b) {
-    try { return JSON.stringify(a) === JSON.stringify(b); }
-    catch (err) { return String(a) === String(b); }
+    if (a === b) return true;
+    if (typeof a === "number" && typeof b === "number" && isNaN(a) && isNaN(b)) return true;
+    if (a === null || b === null || typeof a !== "object" || typeof b !== "object") return false;
+    var aIsArray = Array.isArray(a);
+    if (aIsArray !== Array.isArray(b)) return false;
+    if (aIsArray) {
+      if (a.length !== b.length) return false;
+      for (var i = 0; i < a.length; i++) {
+        if (!same(a[i], b[i])) return false;
+      }
+      return true;
+    }
+    var aKeys = Object.keys(a);
+    var bKeys = Object.keys(b);
+    if (aKeys.length !== bKeys.length) return false;
+    for (var j = 0; j < aKeys.length; j++) {
+      var key = aKeys[j];
+      if (!Object.prototype.hasOwnProperty.call(b, key)) return false;
+      if (!same(a[key], b[key])) return false;
+    }
+    return true;
+  }
+  // Normalisasi sebelum membandingkan: huruf besar/kecil dan spasi
+  // berlebih tidak boleh menggagalkan jawaban yang benar.
+  function norm(s) {
+    return String(s).toLowerCase().replace(/\\s+/g, " ").trim();
   }
   var results = [];
   var queue = Promise.resolve();
   tests.forEach(function (test) {
     queue = queue.then(function () {
       if (test.kind === "code") {
-        results.push({ label: test.label, passed: code.indexOf(test.needle || "") !== -1 });
+        results.push({ label: test.label, passed: norm(code).indexOf(norm(test.needle || "")) !== -1 });
         return;
       }
       if (test.kind === "text") {
-        results.push({ label: test.label, passed: renderedText.indexOf(test.needle || "") !== -1 });
+        results.push({ label: test.label, passed: norm(renderedText).indexOf(norm(test.needle || "")) !== -1 });
+        return;
+      }
+      if (test.kind === "regex") {
+        var haystack = test.source === "text" ? renderedText : code;
+        var passed = false;
+        try {
+          passed = new RegExp(test.pattern || "", "i").test(haystack);
+        } catch (err) {
+          results.push({ label: test.label, passed: false, error: "Pola test tidak valid." });
+          return;
+        }
+        results.push({ label: test.label, passed: passed });
         return;
       }
       // kind "js": jalankan kode pengguna, lalu evaluasi ekspresi test.
@@ -62,7 +107,7 @@ self.onmessage = function (e) {
     });
   });
   queue.then(function () {
-    self.postMessage({ type: "done", results: results });
+    self.postMessage({ type: "done", nonce: nonce, results: results });
   });
 };
 `;
@@ -88,6 +133,10 @@ export function renderedTextForChallenge(
   }
 }
 
+function failAll(tests: ChallengeTest[], error: string): GradeResult[] {
+  return tests.map((t) => ({ label: t.label, passed: false, error }));
+}
+
 export function gradeChallenge(
   code: string,
   renderedText: string,
@@ -95,47 +144,65 @@ export function gradeChallenge(
 ): Promise<GradeResult[]> {
   return new Promise((resolve) => {
     let worker: Worker;
+    let blobUrl: string | null = null;
     try {
       const blob = new Blob([WORKER_CODE], { type: "text/javascript" });
-      worker = new Worker(URL.createObjectURL(blob));
+      blobUrl = URL.createObjectURL(blob);
+      worker = new Worker(blobUrl);
     } catch {
-      resolve(
-        tests.map((t) => ({
-          label: t.label,
-          passed: false,
-          error: "Web Worker tidak tersedia di browser ini.",
-        })),
-      );
+      resolve(failAll(tests, "Web Worker tidak tersedia di browser ini."));
       return;
     }
-    const timer = window.setTimeout(() => {
+    // Nonce acak per penilaian; hanya pesan "done" yang membawa nonce
+    // ini yang diterima, sisanya diabaikan.
+    let nonce = "";
+    try {
+      nonce = crypto.randomUUID();
+    } catch {
+      nonce = `grade-${Date.now()}-${Math.floor(Math.random() * 1000000)}`;
+    }
+    let settled = false;
+    const finish = (results: GradeResult[]) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
       worker.terminate();
-      resolve(
-        tests.map((t) => ({
-          label: t.label,
-          passed: false,
-          error: "Waktu habis (5 detik), eksekusi dihentikan.",
-        })),
-      );
+      if (blobUrl !== null) URL.revokeObjectURL(blobUrl);
+      resolve(results);
+    };
+    const timer = window.setTimeout(() => {
+      finish(failAll(tests, "Waktu habis (5 detik), eksekusi dihentikan."));
     }, GRADE_TIMEOUT_MS);
     worker.onmessage = (e: MessageEvent) => {
-      const data = e.data as { type: string; results?: GradeResult[] };
-      if (data.type !== "done") return;
-      window.clearTimeout(timer);
-      worker.terminate();
-      resolve(data.results ?? []);
+      const data = e.data as {
+        type?: unknown;
+        nonce?: unknown;
+        results?: unknown;
+      } | null;
+      if (!data || typeof data !== "object") return;
+      // Tolak pesan apa pun yang bukan "done" dari penilaian ini.
+      if (data.type !== "done" || data.nonce !== nonce) return;
+      if (!Array.isArray(data.results)) {
+        finish(failAll(tests, "Hasil penilaian tidak valid."));
+        return;
+      }
+      const rawResults: unknown[] = data.results;
+      const results: GradeResult[] = tests.map((t, i) => {
+        const raw = rawResults[i] as
+          | { label?: unknown; passed?: unknown; actual?: unknown; error?: unknown }
+          | undefined;
+        return {
+          label: typeof raw?.label === "string" ? raw.label : t.label,
+          passed: raw?.passed === true,
+          actual: typeof raw?.actual === "string" ? raw.actual : undefined,
+          error: typeof raw?.error === "string" ? raw.error : undefined,
+        };
+      });
+      finish(results);
     };
     worker.onerror = () => {
-      window.clearTimeout(timer);
-      worker.terminate();
-      resolve(
-        tests.map((t) => ({
-          label: t.label,
-          passed: false,
-          error: "Gagal menjalankan kode.",
-        })),
-      );
+      finish(failAll(tests, "Gagal menjalankan kode."));
     };
-    worker.postMessage({ code, renderedText, tests });
+    worker.postMessage({ code, renderedText, tests, nonce });
   });
 }

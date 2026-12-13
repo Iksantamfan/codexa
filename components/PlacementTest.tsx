@@ -55,6 +55,19 @@ export default function PlacementTest() {
   }
 
   const finish = () => {
+    // Validasi ulang sebelum menyimpan: semua soal harus terjawab
+    // dengan opsi yang sah, walau tombol normalnya sudah mencegah ini.
+    if (selected.length !== questions.length) return;
+    if (
+      selected.some(
+        (s, i) =>
+          s === null ||
+          s < 0 ||
+          s >= (questions[i]?.question.options.length ?? 0),
+      )
+    ) {
+      return;
+    }
     const next = buildPlacementResult(selected);
     savePlacement(next);
     setResult(next);

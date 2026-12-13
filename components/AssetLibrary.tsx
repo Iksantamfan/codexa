@@ -1,7 +1,8 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
+import { useTimedNotice } from "@/lib/useTimedNotice";
 import {
   ASSETS,
   CATEGORY_LABEL,
@@ -39,8 +40,7 @@ export default function AssetLibrary({
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [filterCat, setFilterCat] = useState<AssetCategory | "semua">("semua");
-  const [notice, setNotice] = useState<string | null>(null);
-  const noticeTimerRef = useRef<number | null>(null);
+  const { notice, showNotice } = useTimedNotice();
 
   const dark = variant === "dark";
   const s = {
@@ -64,22 +64,6 @@ export default function AssetLibrary({
     itemMuted: dark ? "text-white/60" : "text-muted",
     iconBox: dark ? "bg-white/10 text-white" : "bg-surface text-ink",
   };
-
-  const showNotice = (text: string) => {
-    setNotice(text);
-    if (noticeTimerRef.current !== null) {
-      window.clearTimeout(noticeTimerRef.current);
-    }
-    noticeTimerRef.current = window.setTimeout(() => setNotice(null), 3000);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (noticeTimerRef.current !== null) {
-        window.clearTimeout(noticeTimerRef.current);
-      }
-    };
-  }, []);
 
   const counts = categoryCounts(ASSETS);
   const visible = filterAssets(ASSETS, query, filterCat);
@@ -181,7 +165,8 @@ export default function AssetLibrary({
                   ) : asset.category === "ikon" ? (
                     <span
                       className={`flex h-12 w-full items-center justify-center rounded-md ${s.iconBox}`}
-                      // Markup svg statis dari lib/assets, bukan input pengguna.
+                      // Markup svg sudah divalidasi ketat di lib/assets
+                      // (sanitizeSvgInner): hanya elemen dan atribut aman.
                       dangerouslySetInnerHTML={{ __html: iconMarkup(asset) }}
                     />
                   ) : (

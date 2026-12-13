@@ -31,18 +31,38 @@ export default function ResponsivePreviewFrame({
   useEffect(() => {
     const el = boxRef.current;
     if (!el) return;
+    // Ukur content-box (clientWidth termasuk padding), dan throttle
+    // lewat requestAnimationFrame supaya resize beruntun tidak
+    // memicu setState tiap frame.
+    let raf = 0;
     const update = () => {
-      const next = { width: el.clientWidth, height: el.clientHeight };
+      raf = 0;
+      const style = window.getComputedStyle(el);
+      const padX =
+        parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      const padY =
+        parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
+      const next = {
+        width: Math.max(0, el.clientWidth - padX),
+        height: Math.max(0, el.clientHeight - padY),
+      };
       setBox((prev) =>
         prev.width === next.width && prev.height === next.height
           ? prev
           : next,
       );
     };
+    const schedule = () => {
+      if (raf) return;
+      raf = window.requestAnimationFrame(update);
+    };
     update();
-    const observer = new ResizeObserver(update);
+    const observer = new ResizeObserver(schedule);
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      if (raf) window.cancelAnimationFrame(raf);
+    };
   }, []);
 
   const preset = previewPreset(size);
@@ -58,9 +78,14 @@ export default function ResponsivePreviewFrame({
       <div
         className="relative shrink-0"
         style={{
-          width: preset.width === null ? "100%" : preset.width,
+          // preset.width number (px) atau null (lebar penuh): selalu
+          // dinormalisasi ke string supaya tidak tercampur.
+          width: preset.width === null ? "100%" : `${preset.width}px`,
           height: innerHeight,
           transform: scale < 1 ? `scale(${scale})` : undefined,
+          // "top center" sengaja dipertahankan: origin tengah
+          // menjaga konten tetap di tengah wadah saat diperkecil,
+          // sementara "top" menjaga posisi vertikalnya.
           transformOrigin: "top center",
         }}
       >

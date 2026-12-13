@@ -187,7 +187,7 @@ export default function DuelRoom({ code }: { code: string }) {
     async (result: { passed: boolean; passedTests: number; totalTests: number }) => {
       const current = duelRef.current;
       if (!current || !user || (role !== "host" && role !== "guest")) return;
-      await updateDuelProgress(current.id, role, result.passed, result.passedTests);
+      await updateDuelProgress(current.id, role, result.passed, result.passedTests, user.id);
       if (result.passed && !claimedRef.current) {
         claimedRef.current = true;
         await claimDuelWin(current.id, user.id);
@@ -341,7 +341,7 @@ export default function DuelRoom({ code }: { code: string }) {
             tombol gabung. Kalau tidak ada yang gabung dalam 30 menit, duel
             kedaluwarsa.
           </p>
-          <p className="mt-4 text-center font-mono text-4xl font-bold tracking-[0.3em] text-accent-ink">
+          <p className="mt-4 break-all text-center font-mono text-3xl font-bold tracking-[0.2em] text-accent-ink sm:text-4xl sm:tracking-[0.3em]">
             {duel.code}
           </p>
           <div className="mt-5 flex flex-wrap gap-2">

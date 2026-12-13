@@ -22,6 +22,7 @@
 
 import { scanTags } from "@/lib/tag-pair";
 import { parseLessonKey, todayStr } from "@/lib/review";
+import { parseLocalDate, weekMondayLocal } from "@/lib/date";
 
 export const ERROR_LOG_KEY = "codexa-error-patterns-v1";
 /** Kejadian paling banyak yang disimpan, yang lama dibuang. */
@@ -321,8 +322,13 @@ function findUnclosedTag(code: string): string | null {
     if (tag.kind === "open") {
       stack.push(tag.tag);
     } else if (tag.kind === "close") {
-      const at = stack.lastIndexOf(tag.tag);
-      if (at >= 0) stack.length = at;
+      // Tag penutup hanya menutup tag yang sedang terbuka di atas
+      // tumpukan. Sebelumnya penutup apa pun memotong tumpukan sampai
+      // kemunculan terakhir nama itu, jadi tag yang tidak ditutup di
+      // tengah (misal <span> di dalam <div>) ikut hilang dari laporan.
+      if (stack.length > 0 && stack[stack.length - 1] === tag.tag) {
+        stack.pop();
+      }
     }
   }
   return stack.length > 0 ? stack[stack.length - 1] : null;
@@ -372,26 +378,64 @@ function readDeclarationProp(declaration: string): string | null {
 
 /**
  * Pindai kode JavaScript dengan mesin state sederhana: lewati string,
- * template literal, dan komentar, lalu cek pasangan kurung. Kembalikan
- * pola yang ditemukan, null kalau tidak ada yang aneh.
+ * template literal, komentar, dan regex literal, lalu cek pasangan
+ * kurung. Kembalikan pola yang ditemukan, null kalau tidak ada yang aneh.
+ *
+ * Dua hal yang dulu salah: regex literal (`/pola/` yang berisi `//`
+ * atau `/*`) dibaca sebagai awal komentar, dan string di dalam
+ * `${...}` template literal tidak dilacak, jadi `}` di dalam string
+ * itu menutup ekspresi terlalu cepat. Keduanya diperbaiki di sini:
+ * `/` hanya dianggap awal regex kalau token sebelumnya mengizinkan
+ * regex (bukan sesudah identifier, angka, `)` atau `]`), dan konteks
+ * bersarang (template -> ekspresi -> string/template) dilacak lewat
+ * tumpukan konteks.
  */
 function findJsImbalance(code: string): ErrorPatternId | null {
   const stack: string[] = [];
   const OPEN = new Set(["{", "[", "("]);
   const CLOSE: Record<string, string> = { "}": "{", "]": "[", ")": "(" };
-  let state: "code" | "sq" | "dq" | "tpl" | "line" | "block" = "code";
-  let tplExprDepth = 0;
+  // Konteks bersarang: "code" untuk kode biasa dan isi ${...},
+  // "tpl" untuk isi template literal, "sq"/"dq" string, "regex",
+  // "line"/"block" komentar.
+  const ctx: string[] = ["code"];
   let escaped = false;
+  // Token signifikan terakhir di konteks kode saat ini, untuk membedakan
+  // `/` pembagi dengan `/` awal regex.
+  let prevSig = "";
+  let prevWord = "";
+  let word = "";
+  const REGEX_AFTER_WORD = new Set([
+    "return", "typeof", "case", "delete", "void", "in", "of", "new",
+    "instanceof", "yield", "await", "throw", "else", "do",
+  ]);
+  const REGEX_AFTER_CHAR = new Set([
+    "", "(", "[", "{", ",", "=", ":", ";", "!", "&", "|", "?", "+",
+    "-", "*", "%", "<", ">", "^", "~",
+  ]);
+
+  const top = () => ctx[ctx.length - 1];
+  const noteWordEnd = () => {
+    if (word) {
+      prevWord = word;
+      word = "";
+      // Identifier selesai dibaca: token terakhir adalah nilai, jadi
+      // `/` sesudahnya adalah pembagi, bukan awal regex.
+      prevSig = "x";
+    }
+  };
+
   for (let i = 0; i < code.length; i++) {
     const ch = code[i];
     const next = code[i + 1] ?? "";
+    const state = top();
+
     if (state === "line") {
-      if (ch === "\n") state = "code";
+      if (ch === "\n") ctx.pop();
       continue;
     }
     if (state === "block") {
       if (ch === "*" && next === "/") {
-        state = "code";
+        ctx.pop();
         i += 1;
       }
       continue;
@@ -406,8 +450,44 @@ function findJsImbalance(code: string): ErrorPatternId | null {
         escaped = true;
         continue;
       }
-      if (ch === quote) state = "code";
+      if (ch === quote) ctx.pop();
       else if (ch === "\n") return "tanda-kutip";
+      continue;
+    }
+    if (state === "regex") {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escaped = true;
+        continue;
+      }
+      if (ch === "[") {
+        ctx.push("regexClass");
+        continue;
+      }
+      if (ch === "\n") return "kurung-kurang";
+      if (ch === "/") {
+        ctx.pop();
+        // Lewati flag regex (g, i, m, s, u, y).
+        while (/[a-z]/i.test(code[i + 1] ?? "")) i += 1;
+        prevSig = "/";
+        prevWord = "";
+      }
+      continue;
+    }
+    if (state === "regexClass") {
+      if (escaped) {
+        escaped = false;
+        continue;
+      }
+      if (ch === "\\") {
+        escaped = true;
+        continue;
+      }
+      if (ch === "]") ctx.pop();
+      else if (ch === "\n") return "kurung-kurang";
       continue;
     }
     if (state === "tpl") {
@@ -419,70 +499,93 @@ function findJsImbalance(code: string): ErrorPatternId | null {
         escaped = true;
         continue;
       }
-      if (ch === "`" && tplExprDepth === 0) {
-        state = "code";
+      if (ch === "`") {
+        ctx.pop();
         continue;
       }
       if (ch === "$" && next === "{") {
-        tplExprDepth += 1;
         stack.push("${");
+        ctx.push("code");
+        prevSig = "";
+        prevWord = "";
+        word = "";
         i += 1;
         continue;
       }
-      if (tplExprDepth > 0) {
-        if (ch === "{" || ch === "[" || ch === "(") {
-          stack.push(ch);
-          continue;
-        }
-        if (ch === "}" || ch === "]" || ch === ")") {
-          const top = stack.pop();
-          if (ch === "}") {
-            if (top === "${") {
-              tplExprDepth -= 1;
-              continue;
-            }
-            if (top !== "{") return "kurung-kurang";
-            continue;
-          }
-          if (top !== CLOSE[ch]) return "kurung-kurang";
-        }
-      }
       continue;
     }
-    // state code
+    // state code (kode biasa atau isi ${...})
     if (ch === "/" && next === "/") {
-      state = "line";
+      noteWordEnd();
+      ctx.push("line");
       i += 1;
       continue;
     }
     if (ch === "/" && next === "*") {
-      state = "block";
+      noteWordEnd();
+      ctx.push("block");
       i += 1;
       continue;
     }
-    if (ch === "'") {
-      state = "sq";
+    if (ch === "/" && (REGEX_AFTER_CHAR.has(prevSig) || REGEX_AFTER_WORD.has(prevWord))) {
+      noteWordEnd();
+      ctx.push("regex");
+      prevSig = "";
+      prevWord = "";
       continue;
     }
-    if (ch === '"') {
-      state = "dq";
+    if (/[A-Za-z_$]/.test(ch)) {
+      word += ch;
+      continue;
+    }
+    if (/[0-9]/.test(ch)) {
+      noteWordEnd();
+      prevSig = "0";
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      noteWordEnd();
+      ctx.push(ch === "'" ? "sq" : "dq");
+      prevSig = ch;
       continue;
     }
     if (ch === "`") {
-      state = "tpl";
-      tplExprDepth = 0;
+      noteWordEnd();
+      ctx.push("tpl");
+      prevSig = "`";
       continue;
     }
+    if (ch === " " || ch === "\t" || ch === "\n" || ch === "\r") {
+      noteWordEnd();
+      continue;
+    }
+    noteWordEnd();
     if (OPEN.has(ch)) {
       stack.push(ch);
+      prevSig = ch;
       continue;
     }
     if (ch in CLOSE) {
-      const top = stack.pop();
-      if (top !== CLOSE[ch]) return "kurung-kurang";
+      const t = stack.pop();
+      if (ch === "}") {
+        if (t === "${") {
+          // Tutup ekspresi ${...}, kembali ke template literal.
+          ctx.pop();
+          prevSig = "}";
+          continue;
+        }
+        if (t !== "{") return "kurung-kurang";
+        prevSig = "}";
+        continue;
+      }
+      if (t !== CLOSE[ch]) return "kurung-kurang";
+      prevSig = ch;
+      continue;
     }
+    prevSig = ch;
   }
-  if (state === "sq" || state === "dq" || state === "tpl") {
+  const state = top();
+  if (state === "sq" || state === "dq" || state === "tpl" || state === "regex") {
     return "tanda-kutip";
   }
   if (stack.length > 0) return "kurung-kurang";
@@ -510,41 +613,36 @@ export function analyzeCode(
   return null;
 }
 
-/** Senin minggu ini sebagai YYYY-MM-DD, dihitung dalam UTC. */
+/** Senin minggu ini sebagai YYYY-MM-DD, dihitung di kalender lokal. */
 export function weekMonday(today: string = todayStr()): string {
-  const base = Date.parse(`${today}T00:00:00Z`);
-  if (Number.isNaN(base)) return today;
-  const day = new Date(base).getUTCDay();
-  const back = (day + 6) % 7;
-  return new Date(base - back * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
+  return weekMondayLocal(today);
 }
 
 /** Label rentang minggu ini, misal "7-13 Des 2026". */
 export function weekRangeLabel(today: string = todayStr()): string {
   const monday = weekMonday(today);
-  const base = Date.parse(`${monday}T00:00:00Z`);
-  const sunday = new Date(base + 6 * 24 * 60 * 60 * 1000);
+  const base = parseLocalDate(monday);
+  if (!base) return monday;
+  const sunday = new Date(base);
+  sunday.setDate(sunday.getDate() + 6);
   const fmt = (d: Date) =>
     d.toLocaleDateString("id-ID", {
       day: "numeric",
       month: "short",
       year: "numeric",
     });
-  const mondayDate = new Date(base);
-  const start = fmt(mondayDate);
+  const start = fmt(base);
   const end = fmt(sunday);
-  const startDay = mondayDate.getUTCDate();
+  const startDay = base.getDate();
   const sameMonthYear =
-    mondayDate.getUTCMonth() === sunday.getUTCMonth() &&
-    mondayDate.getUTCFullYear() === sunday.getUTCFullYear();
+    base.getMonth() === sunday.getMonth() &&
+    base.getFullYear() === sunday.getFullYear();
   if (sameMonthYear) {
-    const monthYear = mondayDate.toLocaleDateString("id-ID", {
+    const monthYear = base.toLocaleDateString("id-ID", {
       month: "short",
       year: "numeric",
     });
-    return `${startDay}-${sunday.getUTCDate()} ${monthYear}`;
+    return `${startDay}-${sunday.getDate()} ${monthYear}`;
   }
   return `${start} - ${end}`;
 }

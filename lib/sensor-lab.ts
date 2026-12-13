@@ -23,13 +23,16 @@ export function detectSensorSupport(): SensorSupport {
   }
   const motion = "DeviceMotionEvent" in window;
   const orientation = "DeviceOrientationEvent" in window;
-  const needsPermission =
-    motion &&
+  // Izin gerak di iOS bisa ada di salah satu event saja; cek keduanya.
+  const hasRequestPermission = (key: "DeviceMotionEvent" | "DeviceOrientationEvent") =>
     typeof (
-      window.DeviceMotionEvent as unknown as {
+      window[key] as unknown as {
         requestPermission?: unknown;
       }
     ).requestPermission === "function";
+  const needsPermission =
+    (motion && hasRequestPermission("DeviceMotionEvent")) ||
+    (orientation && hasRequestPermission("DeviceOrientationEvent"));
   return { motion, orientation, needsPermission };
 }
 

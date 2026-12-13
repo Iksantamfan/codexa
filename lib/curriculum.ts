@@ -1,10 +1,13 @@
+/** Bahasa yang dipakai contoh dan latihan pelajaran. */
+export type LessonLanguage = "html" | "css" | "javascript";
+
 export type LessonBodySection = {
   heading: string;
   paragraphs: string[];
 };
 
 export type LessonExample = {
-  language: "html" | "css" | "javascript";
+  language: LessonLanguage;
   code: string;
   note?: string;
 };
@@ -16,7 +19,7 @@ export type LessonCheck = {
 };
 
 export type LessonExercise = {
-  language: "html" | "css" | "javascript";
+  language: LessonLanguage;
   instructions: string;
   starterCode: string;
   expectedOutput: string;
@@ -24,13 +27,8 @@ export type LessonExercise = {
   checks: LessonCheck[];
 };
 
-/**
- * Latihan ringan yang dijawab dengan tap, tanpa mengetik panjang.
- * order: tap blok satu per satu untuk menyusun urutan yang benar
- * (blocks disimpan dalam urutan yang benar, komponen mengacak
- * tampilannya). blank: satu baris kode dengan bagian kosong ____,
- * jawab dengan tap salah satu opsi (answer adalah indeks opsi benar).
- */
+/** Latihan tap: "order" menyusun blok ke urutan benar, "blank"
+ * mengisi bagian kosong dengan memilih salah satu opsi. */
 export type TapExercise =
   | {
       kind: "order";
@@ -3900,68 +3898,203 @@ export const PROJECTS: Project[] = [
   },
 ];
 
+/** Indeks jalur berdasarkan id, supaya getPath tidak memindai array tiap panggil. */
+const PATH_BY_ID = new Map(PATHS.map((p) => [p.id, p]));
+
+/** Cache hasil getLesson/next/prev: referensi stabil, tidak membuat
+ * objek baru tiap panggil (menghindari re-render React yang tidak perlu). */
+const LESSON_CACHE = new Map<
+  string,
+  { path: Path; lesson: Lesson } | undefined
+>();
+const ADJACENT_CACHE = new Map<
+  string,
+  { path: Path; lesson: Lesson } | undefined
+>();
+
 export function getPath(pathId: string): Path | undefined {
-  return PATHS.find((p) => p.id === pathId);
+  return PATH_BY_ID.get(pathId);
 }
 
 export function getLesson(
   pathId: string,
   lessonId: string,
 ): { path: Path; lesson: Lesson } | undefined {
+  const key = `${pathId}/${lessonId}`;
+  const cached = LESSON_CACHE.get(key);
+  if (cached !== undefined || LESSON_CACHE.has(key)) return cached;
   const path = getPath(pathId);
-  if (!path) return undefined;
+  if (!path) {
+    LESSON_CACHE.set(key, undefined);
+    return undefined;
+  }
   const lesson = path.lessons.find((l) => l.id === lessonId);
-  if (!lesson) return undefined;
-  return { path, lesson };
+  const result = lesson ? { path, lesson } : undefined;
+  LESSON_CACHE.set(key, result);
+  return result;
 }
 
+/** Total pelajaran dan menit, dihitung sekali di modul (bukan reduce penuh tiap panggil). */
+const TOTAL_LESSONS = PATHS.reduce((sum, p) => sum + p.lessons.length, 0);
+const TOTAL_MINUTES = PATHS.reduce(
+  (sum, p) => sum + p.lessons.reduce((s, l) => s + l.minutes, 0),
+  0,
+);
+
 export function totalLessons(): number {
-  return PATHS.reduce((sum, p) => sum + p.lessons.length, 0);
+  return TOTAL_LESSONS;
 }
 
 export function totalMinutes(): number {
-  return PATHS.reduce(
-    (sum, p) => sum + p.lessons.reduce((s, l) => s + l.minutes, 0),
-    0,
-  );
+  return TOTAL_MINUTES;
+}
+
+/**
+ * Pelajaran tetangga dalam urutan kurikulum: langkah +1 (berikutnya)
+ * atau -1 (sebelumnya), melintasi batas jalur. Mengembalikan undefined
+ * di ujung kurikulum, untuk jalur yang tidak ada, pelajaran yang tidak
+ * ada, dan jalur yang lessons-nya kosong.
+ */
+export function findAdjacentLesson(
+  pathId: string,
+  lessonId: string,
+  direction: 1 | -1,
+): { path: Path; lesson: Lesson } | undefined {
+  const cacheKey = `${pathId}/${lessonId}/${direction}`;
+  const cached = ADJACENT_CACHE.get(cacheKey);
+  if (cached !== undefined || ADJACENT_CACHE.has(cacheKey)) return cached;
+  let result: { path: Path; lesson: Lesson } | undefined;
+  const path = getPath(pathId);
+  const pathIdx = PATHS.findIndex((p) => p.id === pathId);
+  if (!path || pathIdx === -1) {
+    result = undefined;
+  } else {
+    const idx = path.lessons.findIndex((l) => l.id === lessonId);
+    if (idx === -1) {
+      result = undefined;
+    } else if (direction === 1) {
+      if (idx + 1 < path.lessons.length) {
+        result = { path, lesson: path.lessons[idx + 1] };
+      } else {
+        // pathIdx sudah dipastikan >= 0 di atas, jadi PATHS[pathIdx + 1]
+        // tidak pernah jatuh ke PATHS[0] karena -1.
+        const nextPath = PATHS[pathIdx + 1];
+        result =
+          nextPath && nextPath.lessons.length > 0
+            ? { path: nextPath, lesson: nextPath.lessons[0] }
+            : undefined;
+      }
+    } else if (idx > 0) {
+      result = { path, lesson: path.lessons[idx - 1] };
+    } else {
+      const prevPath = PATHS[pathIdx - 1];
+      result =
+        prevPath && prevPath.lessons.length > 0
+          ? {
+              path: prevPath,
+              lesson: prevPath.lessons[prevPath.lessons.length - 1],
+            }
+          : undefined;
+    }
+  }
+  ADJACENT_CACHE.set(cacheKey, result);
+  return result;
 }
 
 export function nextLessonAfter(
   pathId: string,
   lessonId: string,
 ): { path: Path; lesson: Lesson } | undefined {
-  const path = getPath(pathId);
-  if (!path) return undefined;
-  const idx = path.lessons.findIndex((l) => l.id === lessonId);
-  if (idx === -1) return undefined;
-  if (idx + 1 < path.lessons.length) {
-    return { path, lesson: path.lessons[idx + 1] };
-  }
-  const pathIdx = PATHS.findIndex((p) => p.id === pathId);
-  const nextPath = PATHS[pathIdx + 1];
-  if (nextPath) return { path: nextPath, lesson: nextPath.lessons[0] };
-  return undefined;
+  return findAdjacentLesson(pathId, lessonId, 1);
 }
 
 export function prevLessonBefore(
   pathId: string,
   lessonId: string,
 ): { path: Path; lesson: Lesson } | undefined {
-  const path = getPath(pathId);
-  if (!path) return undefined;
-  const idx = path.lessons.findIndex((l) => l.id === lessonId);
-  if (idx === -1) return undefined;
-  if (idx > 0) {
-    return { path, lesson: path.lessons[idx - 1] };
-  }
-  const pathIdx = PATHS.findIndex((p) => p.id === pathId);
-  const prevPath = PATHS[pathIdx - 1];
-  if (prevPath) {
-    return { path: prevPath, lesson: prevPath.lessons[prevPath.lessons.length - 1] };
-  }
-  return undefined;
+  return findAdjacentLesson(pathId, lessonId, -1);
 }
 
-export function firstLesson(): { path: Path; lesson: Lesson } {
-  return { path: PATHS[0], lesson: PATHS[0].lessons[0] };
+export function firstLesson(): { path: Path; lesson: Lesson } | undefined {
+  const first = PATHS[0];
+  if (!first || first.lessons.length === 0) return undefined;
+  return { path: first, lesson: first.lessons[0] };
+}
+
+/** Satu masalah integritas data kurikulum. */
+export type CurriculumIssue = {
+  location: string;
+  problem: string;
+};
+
+/**
+ * Validasi integritas data kurikulum: id jalur dan pelajaran unik,
+ * needle cek tidak kosong, answer selalu di dalam rentang options,
+ * blok TapExercise "order" tidak kosong dan unik, minutes positif.
+ * Mengembalikan daftar masalah (kosong berarti data bersih). Hanya
+ * memeriksa data, tidak melempar, supaya bisa dipakai di tes.
+ */
+export function validateCurriculum(): CurriculumIssue[] {
+  const issues: CurriculumIssue[] = [];
+  const pathIds = new Set<string>();
+  for (const path of PATHS) {
+    if (!path.id) issues.push({ location: "path", problem: "id jalur kosong" });
+    if (pathIds.has(path.id)) {
+      issues.push({ location: `path:${path.id}`, problem: "id jalur duplikat" });
+    }
+    pathIds.add(path.id);
+    const lessonIds = new Set<string>();
+    for (const lesson of path.lessons) {
+      const loc = `${path.id}/${lesson.id}`;
+      if (!lesson.id) issues.push({ location: loc, problem: "id pelajaran kosong" });
+      if (lessonIds.has(lesson.id)) {
+        issues.push({ location: loc, problem: "id pelajaran duplikat di jalur ini" });
+      }
+      lessonIds.add(lesson.id);
+      if (!(lesson.minutes > 0)) {
+        issues.push({ location: loc, problem: "minutes harus positif" });
+      }
+      const checkAnswer = (
+        options: string[] | undefined,
+        answer: number,
+        what: string,
+      ) => {
+        if (!options || options.length === 0) {
+          issues.push({ location: loc, problem: `${what} tidak punya options` });
+          return;
+        }
+        if (!Number.isInteger(answer) || answer < 0 || answer >= options.length) {
+          issues.push({
+            location: loc,
+            problem: `${what} answer ${answer} di luar rentang 0-${options.length - 1}`,
+          });
+        }
+      };
+      lesson.quiz?.forEach((q, i) => checkAnswer(q.options, q.answer, `kuis soal ${i}`));
+      if (lesson.prediction) {
+        checkAnswer(lesson.prediction.options, lesson.prediction.answer, "prediction");
+      }
+      if (lesson.tapExercise?.kind === "blank") {
+        checkAnswer(lesson.tapExercise.options, lesson.tapExercise.answer, "tap blank");
+      }
+      if (lesson.tapExercise?.kind === "order") {
+        const blocks = lesson.tapExercise.blocks;
+        if (blocks.length === 0) {
+          issues.push({ location: loc, problem: "tap order blocks kosong" });
+        }
+        if (new Set(blocks).size !== blocks.length) {
+          issues.push({ location: loc, problem: "tap order blocks tidak unik" });
+        }
+        if (blocks.some((b) => !b.trim())) {
+          issues.push({ location: loc, problem: "tap order ada blok kosong" });
+        }
+      }
+      lesson.exercise?.checks.forEach((c, i) => {
+        if (!c.needle.trim()) {
+          issues.push({ location: loc, problem: `exercise cek ${i} needle kosong` });
+        }
+      });
+    }
+  }
+  return issues;
 }

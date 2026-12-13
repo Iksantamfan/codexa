@@ -44,7 +44,10 @@ export default function TapExercise({
   );
 
   // Reset saat pelajaran berganti dan muat status tersimpan, supaya
-  // HTML server dan hasil hydrate pertama tetap sama.
+  // HTML server dan hasil hydrate pertama tetap sama. Saat mount
+  // hanya status tersimpan yang dilaporkan ke parent; status belum
+  // selesai tidak dilaporkan supaya tidak menimpa status selesai
+  // yang sudah dicatat parent dari sumber lain.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     setPicked([]);
@@ -57,7 +60,7 @@ export default function TapExercise({
       // Abaikan.
     }
     setDone(stored);
-    onTapDone?.(stored);
+    if (stored) onTapDone?.(true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lessonKey]);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -125,8 +128,10 @@ export default function TapExercise({
         )
       : [];
 
-  const blankParts =
-    exercise.kind === "blank" ? splitBlankParts(exercise.code) : [];
+  const blankParts = useMemo(
+    () => (exercise.kind === "blank" ? splitBlankParts(exercise.code) : []),
+    [exercise],
+  );
 
   return (
     <Card className="p-5 sm:p-6">

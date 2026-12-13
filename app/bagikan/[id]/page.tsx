@@ -24,13 +24,17 @@ export async function generateMetadata({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
-  const project = PROJECTS.find((p) => p.id === id);
-  if (!project) return { title: "Proyek tidak ditemukan - Codexa" };
-  return {
-    title: `${project.title} - Codexa`,
-    description: project.description,
-  };
+  try {
+    const { id } = await params;
+    const project = PROJECTS.find((p) => p.id === id);
+    if (!project) return { title: "Proyek tidak ditemukan - Codexa" };
+    return {
+      title: `${project.title} - Codexa`,
+      description: project.description,
+    };
+  } catch {
+    return { title: "Proyek tidak ditemukan - Codexa" };
+  }
 }
 
 export default async function SharePage({

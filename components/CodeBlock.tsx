@@ -29,12 +29,14 @@ function tokenize(
   pattern: RegExp,
   classify: (match: RegExpExecArray) => keyof typeof TOKEN_COLORS,
 ): ReactNode[] {
+  // Salinan lokal per panggilan: pola global di level modul memakai
+  // lastIndex yang bisa berubah, jadi jangan pakai objek yang sama.
+  const re = new RegExp(pattern.source, pattern.flags);
   const nodes: ReactNode[] = [];
   let last = 0;
   let key = 0;
-  pattern.lastIndex = 0;
   let m: RegExpExecArray | null;
-  while ((m = pattern.exec(code)) !== null) {
+  while ((m = re.exec(code)) !== null) {
     if (m.index > last) {
       nodes.push(
         <span key={key++} style={{ color: TOKEN_COLORS.text }}>
@@ -51,7 +53,7 @@ function tokenize(
       />,
     );
     last = m.index + m[0].length;
-    if (m[0].length === 0) pattern.lastIndex += 1;
+    if (m[0].length === 0) re.lastIndex += 1;
   }
   if (last < code.length) {
     nodes.push(
@@ -97,7 +99,7 @@ function highlight(code: string, language: "html" | "css" | "javascript"): React
   });
 }
 
-const LANGUAGE_LABEL: Record<string, string> = {
+const LANGUAGE_LABEL: Record<"html" | "css" | "javascript", string> = {
   html: "HTML",
   css: "CSS",
   javascript: "JavaScript",

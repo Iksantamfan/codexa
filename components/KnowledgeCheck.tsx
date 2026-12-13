@@ -36,7 +36,11 @@ export default function KnowledgeCheck({
     total: number;
   } | null>(null);
   const [savedToAccount, setSavedToAccount] = useState<boolean | null>(null);
-  const savedRef = useRef(false);
+  // Kunci simpan terakhir: skor yang sama untuk kuis yang sama tidak
+  // disimpan dua kali, tapi jawab ulang (checked/score berubah) tetap
+  // tersimpan. Sebelumnya savedRef boolean sekali-set membuat jawab
+  // ulang tidak pernah tersimpan lagi.
+  const savedKeyRef = useRef<string | null>(null);
 
   // Muat skor tersimpan setelah mount dan saat pelajaran berganti, supaya
   // HTML server dan hasil hydrate pertama tetap sama.
@@ -44,6 +48,7 @@ export default function KnowledgeCheck({
   useEffect(() => {
     const prev = loadQuizLocal(pathId, lessonId);
     if (prev) setLastScore({ score: prev.score, total: prev.total });
+    setSavedToAccount(null);
   }, [pathId, lessonId]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
@@ -52,19 +57,27 @@ export default function KnowledgeCheck({
     (sum, q, i) => sum + (checked[i] && selected[i] === q.answer ? 1 : 0),
     0,
   );
+  // Callback onQuizDone disimpan di ref supaya efek simpan tidak
+  // bergantung pada identitas fungsi inline dari parent (yang berubah
+  // tiap render dan bisa memicu simpan berulang).
+  const onQuizDoneRef = useRef(onQuizDone);
+  useEffect(() => {
+    onQuizDoneRef.current = onQuizDone;
+  });
 
   useEffect(() => {
-    if (!allChecked || savedRef.current) return;
-    savedRef.current = true;
+    if (!allChecked) return;
+    const saveKey = `${pathId}/${lessonId}|${score}/${quiz.length}|${checked.join(",")}`;
+    if (savedKeyRef.current === saveKey) return;
+    savedKeyRef.current = saveKey;
     const result = { score, total: quiz.length, at: new Date().toISOString() };
     saveQuizLocal(pathId, lessonId, result);
     setLastScore({ score, total: quiz.length });
     saveQuizResultRemote(pathId, lessonId, score, quiz.length).then((ok) =>
       setSavedToAccount(ok),
     );
-    onQuizDone?.(score, quiz.length);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allChecked]);
+    onQuizDoneRef.current?.(score, quiz.length);
+  }, [allChecked, score, quiz.length, checked, pathId, lessonId]);
 
   const checkQuestion = (index: number) => {
     if (selected[index] === null || checked[index]) return;
@@ -75,7 +88,6 @@ export default function KnowledgeCheck({
   const retryQuestion = (index: number) => {
     setSelected((prev) => prev.map((s, i) => (i === index ? null : s)));
     setChecked((prev) => prev.map((c, i) => (i === index ? false : c)));
-    savedRef.current = false;
     setSavedToAccount(null);
   };
 
@@ -100,7 +112,7 @@ export default function KnowledgeCheck({
         const isCorrect = isChecked && selected[qi] === question.answer;
         return (
           <fieldset
-            key={question.question}
+            key={qi}
             className={`rounded-card border p-5 sm:p-6 ${
               isChecked
                 ? isCorrect
@@ -122,7 +134,7 @@ export default function KnowledgeCheck({
                 const isAnswer = oi === question.answer;
                 return (
                   <label
-                    key={option}
+                    key={oi}
                     className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-lg border px-3.5 py-2.5 text-sm leading-relaxed transition-colors ${
                       isChecked && isAnswer
                         ? "border-accent bg-accent-soft font-medium text-accent-ink"

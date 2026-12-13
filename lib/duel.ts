@@ -41,6 +41,9 @@ export const DUEL_POLL_MS = 3000;
 /** Duel yang menunggu lawan kedaluwarsa setelah 30 menit tanpa lawan. */
 export const DUEL_WAITING_TIMEOUT_MS = 30 * 60 * 1000;
 
+/** Duel yang sedang berlangsung kedaluwarsa setelah 60 menit sejak mulai. */
+export const DUEL_PLAYING_TIMEOUT_MS = 60 * 60 * 1000;
+
 export const DUEL_STATUS_LABEL: Record<DuelStatus, string> = {
   waiting: "Menunggu lawan",
   playing: "Berlangsung",
@@ -169,10 +172,20 @@ export function decideDuelWinner(duel: DuelRow): string | null {
 }
 
 export function isDuelExpired(duel: DuelRow, now: Date = new Date()): boolean {
-  if (duel.status !== "waiting") return false;
-  const created = Date.parse(duel.created_at);
-  if (Number.isNaN(created)) return false;
-  return now.getTime() - created > DUEL_WAITING_TIMEOUT_MS;
+  if (duel.status === "waiting") {
+    const created = Date.parse(duel.created_at);
+    if (Number.isNaN(created)) return false;
+    return now.getTime() - created > DUEL_WAITING_TIMEOUT_MS;
+  }
+  if (duel.status === "playing") {
+    const started = duel.started_at ? Date.parse(duel.started_at) : NaN;
+    const base = Number.isNaN(started)
+      ? Date.parse(duel.created_at)
+      : started;
+    if (Number.isNaN(base)) return false;
+    return now.getTime() - base > DUEL_PLAYING_TIMEOUT_MS;
+  }
+  return false;
 }
 
 /** Duel masih aktif (menunggu atau berlangsung) dan belum kedaluwarsa. */

@@ -14,6 +14,7 @@ import {
   nextReviewLabel,
   parseLessonKey,
   todayStr,
+  REVIEW_KEY,
   type ReviewItem,
 } from "@/lib/review";
 
@@ -30,6 +31,9 @@ type Row = {
 };
 
 function whenLabel(due: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(due) || Number.isNaN(Date.parse(`${due}T00:00:00`))) {
+    return due;
+  }
   const diff = daysBetween(todayStr(), due);
   if (diff <= 0) return "hari ini";
   if (diff === 1) return "besok";
@@ -132,13 +136,21 @@ export default function ReviewCard() {
   const [next, setNext] = useState<{ due: string; count: number } | null>(null);
 
   // Muat daftar ulang setelah mount supaya HTML server dan hasil
-  // hydrate pertama tetap sama.
+  // hydrate pertama tetap sama. Dengarkan juga perubahan dari tab lain.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    const state = loadReview();
-    const due = dueItems(state);
-    setRows(due.map((item) => ({ item, answered: null })));
-    setNext(nextDueInfo(state));
+    const reload = () => {
+      const state = loadReview();
+      const due = dueItems(state);
+      setRows(due.map((item) => ({ item, answered: null })));
+      setNext(nextDueInfo(state));
+    };
+    reload();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === REVIEW_KEY) reload();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
@@ -146,6 +158,12 @@ export default function ReviewCard() {
   const answerRow = (id: string, correct: boolean): string => {
     const updated = answerReviewNow(id, correct);
     const nextLabel = updated ? nextReviewLabel(updated) : "";
+    // Semua pembacaan simpanan dilakukan di luar updater setRows:
+    // sebelumnya answerReviewNow + loadReview dipanggil di dalam
+    // updater (efek samping ganda, updater tidak murni).
+    const freshState = loadReview();
+    const freshDue = dueItems(freshState);
+    const nextInfo = nextDueInfo(freshState);
     setRows((prev) => {
       if (!prev) return prev;
       const knownIds = new Set(prev.map((row) => row.item.id));
@@ -155,13 +173,15 @@ export default function ReviewCard() {
           : row,
       );
       const pendingCount = marked.filter((row) => !row.answered).length;
-      const fresh = dueItems(loadReview())
-        .filter((item) => !knownIds.has(item.id))
+      // Butir yang baru dijawab dikecualikan eksplisit: walau due-nya
+      // masih hari ini, ia tidak boleh kembali ke antrean.
+      const fresh = freshDue
+        .filter((item) => !knownIds.has(item.id) && item.id !== id)
         .slice(0, Math.max(0, 5 - pendingCount))
         .map((item) => ({ item, answered: null as Row["answered"] }));
       return [...marked, ...fresh];
     });
-    setNext(nextDueInfo(loadReview()));
+    setNext(nextInfo);
     return nextLabel;
   };
 

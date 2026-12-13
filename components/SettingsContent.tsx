@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useSyncExternalStore, type FormEvent } from "react";
-import { Card, SectionTitle } from "@/components/ui";
+import { useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Card, DailyGoalButtons, SectionTitle, signOutAndRedirect } from "@/components/ui";
 import { useProgress } from "@/components/ProgressProvider";
-import { MAX_DAILY_GOAL, MIN_DAILY_GOAL } from "@/lib/daily-goal";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import {
   getInstallSnapshot,
@@ -20,39 +19,40 @@ import {
   type OneHandHand,
 } from "@/lib/one-hand";
 
-function getIsIosSnapshot(): boolean {
-  if (typeof window === "undefined") return false;
-  return /iphone|ipad|ipod/i.test(window.navigator.userAgent);
-}
-
-function subscribeNever(): () => void {
-  return () => {};
-}
-
 function AppInstallCard() {
   const snapshot = useSyncExternalStore(
     subscribeInstall,
     getInstallSnapshot,
     () => "unavailable" as const,
   );
-  const isIos = useSyncExternalStore(
-    subscribeNever,
-    getIsIosSnapshot,
-    () => false,
+  // iOS tidak berubah selama sesi: cukup baca sekali saat mount, bukan
+  // lewat useSyncExternalStore dengan store yang tidak pernah berubah.
+  const [isIos] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      /iphone|ipad|ipod/i.test(window.navigator.userAgent),
   );
   const [installing, setInstalling] = useState(false);
   const [result, setResult] = useState<string | null>(null);
 
+  // Hasil install lama tidak berlaku lagi kalau status install berubah.
+  useEffect(() => {
+    setResult(null);
+  }, [snapshot]);
+
   async function handleInstall() {
     setInstalling(true);
-    const outcome = await promptInstall();
-    setInstalling(false);
-    if (outcome === "accepted") {
-      setResult("Codexa sedang dipasang, cek layar utama kamu.");
-    } else if (outcome === "dismissed") {
-      setResult("Pemasangan dibatalkan, kamu bisa coba lagi kapan saja.");
-    } else {
-      setResult("Browser ini belum menawarkan install langsung.");
+    try {
+      const outcome = await promptInstall();
+      if (outcome === "accepted") {
+        setResult("Codexa sedang dipasang, cek layar utama kamu.");
+      } else if (outcome === "dismissed") {
+        setResult("Pemasangan dibatalkan, kamu bisa coba lagi kapan saja.");
+      } else {
+        setResult("Browser ini belum menawarkan install langsung.");
+      }
+    } finally {
+      setInstalling(false);
     }
   }
 
@@ -178,23 +178,7 @@ function DailyGoalSettings() {
   return (
     <Card className="p-5 sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-muted">Target harian:</span>
-        {[MIN_DAILY_GOAL, 2, MAX_DAILY_GOAL].map((n) => (
-          <button
-            key={n}
-            type="button"
-            onClick={() => setDailyGoal(n)}
-            aria-pressed={loaded && goal === n}
-            className={`min-h-10 rounded-lg px-3.5 text-sm font-semibold transition-colors ${
-              loaded && goal === n
-                ? "bg-accent text-white"
-                : "border border-line bg-surface text-ink hover:border-line-strong"
-            }`}
-          >
-            {n}
-          </button>
-        ))}
-        <span className="text-sm text-muted">pelajaran per hari</span>
+        <DailyGoalButtons value={goal} onChange={setDailyGoal} disabled={!loaded} />
       </div>
       <p className="mt-3 text-sm leading-relaxed text-muted">
         Target ringan supaya konsisten setiap hari. Streak dihitung dari
@@ -240,14 +224,22 @@ export default function SettingsContent({
       return;
     }
     setSaving(true);
-    const supabase = createClient();
-    const { error: updateError } = await supabase.auth.updateUser({
-      data: { display_name: trimmed },
-    });
-    setSaving(false);
-    if (updateError) {
-      setError(updateError.message);
+    try {
+      const supabase = createClient();
+      const { error: updateError } = await supabase.auth.updateUser({
+        data: { display_name: trimmed },
+      });
+      if (updateError) {
+        setError(updateError.message);
+        return;
+      }
+    } catch {
+      setError("Nama tidak bisa disimpan, coba lagi.");
       return;
+    } finally {
+      // Selalu dikembalikan, walau updateUser throw: sebelumnya tombol
+      // bisa terkunci selamanya di state Menyimpan.
+      setSaving(false);
     }
     setMessage("Nama berhasil disimpan.");
     router.refresh();
@@ -255,12 +247,11 @@ export default function SettingsContent({
 
   async function handleLogout() {
     setSigningOut(true);
-    if (SUPABASE_CONFIGURED) {
-      const supabase = createClient();
-      await supabase.auth.signOut();
+    try {
+      await signOutAndRedirect(router);
+    } catch {
+      setSigningOut(false);
     }
-    router.push("/login");
-    router.refresh();
   }
 
   return (

@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import CodeBlock from "@/components/CodeBlock";
 import { Badge, Card, EmptyState } from "@/components/ui";
+import { copyText } from "@/lib/clipboard";
 import {
   CATEGORY_LABELS,
   CATEGORY_ORDER,
@@ -13,27 +14,6 @@ import {
   type DictionaryCategory,
 } from "@/lib/dictionary";
 
-async function copyText(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    try {
-      const area = document.createElement("textarea");
-      area.value = text;
-      area.style.position = "fixed";
-      area.style.opacity = "0";
-      document.body.appendChild(area);
-      area.select();
-      document.execCommand("copy");
-      document.body.removeChild(area);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-}
-
 type CategoryFilter = DictionaryCategory | "semua";
 
 export default function DictionaryContent() {
@@ -41,6 +21,15 @@ export default function DictionaryContent() {
   const [category, setCategory] = useState<CategoryFilter>("semua");
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [openPreview, setOpenPreview] = useState<Record<string, boolean>>({});
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const counts = useMemo(() => categoryCounts(), []);
   const results = useMemo(
@@ -52,7 +41,12 @@ export default function DictionaryContent() {
     const ok = await copyText(text);
     if (!ok) return;
     setCopiedId(id);
-    window.setTimeout(() => {
+    // Timer lama dibersihkan supaya salinan baru tidak tertimpa
+    // timer salinan sebelumnya.
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
       setCopiedId((current) => (current === id ? null : current));
     }, 2000);
   };

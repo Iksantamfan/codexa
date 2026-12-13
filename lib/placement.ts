@@ -219,8 +219,19 @@ function normalizePlacement(raw: unknown): PlacementResult | null {
   }
   const total = placementQuestions().length;
   if (parsed.total !== total || parsed.answers.length !== total) return null;
-  if (parsed.score < 0 || parsed.score > total) return null;
+  if (
+    typeof parsed.score !== "number" ||
+    !Number.isInteger(parsed.score) ||
+    parsed.score < 0 ||
+    parsed.score > total
+  ) {
+    return null;
+  }
   if (!parsed.answers.every((a) => typeof a === "boolean")) return null;
+  // Skor harus cocok dengan jawabannya: hitung ulang dari answers
+  // supaya skor hasil edit manual yang tidak konsisten diperbaiki,
+  // bukan dipercaya begitu saja.
+  const score = parsed.answers.filter(Boolean).length;
   // Hanya kunci pelajaran yang benar-benar ada di kurikulum.
   const validKeys = new Set(
     PATHS.flatMap((p) => p.lessons.map((l) => lessonKey(p.id, l.id))),
@@ -229,7 +240,7 @@ function normalizePlacement(raw: unknown): PlacementResult | null {
     (k): k is string => typeof k === "string" && validKeys.has(k),
   );
   return {
-    score: parsed.score,
+    score,
     total,
     answers: parsed.answers,
     skipped,

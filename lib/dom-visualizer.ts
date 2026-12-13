@@ -19,22 +19,7 @@ export type DomNode = {
   children: DomNode[];
 };
 
-const VOID_TAGS = new Set([
-  "area",
-  "base",
-  "br",
-  "col",
-  "embed",
-  "hr",
-  "img",
-  "input",
-  "link",
-  "meta",
-  "param",
-  "source",
-  "track",
-  "wbr",
-]);
+import { VOID_TAGS, findTagEnd } from "./tag-pair";
 
 /** Tag yang tidak dibuat simpul: anak-anaknya naik ke induknya. */
 const TRANSPARENT_TAGS = new Set(["html", "body"]);
@@ -113,11 +98,13 @@ export function parseHtmlTree(html: string): DomNode[] {
       continue;
     }
     if (/^<!/i.test(html.slice(lt, lt + 9))) {
-      const end = html.indexOf(">", lt);
+      const end = findTagEnd(html, lt);
       i = end === -1 ? len : end + 1;
       continue;
     }
-    const gt = html.indexOf(">", lt);
+    // Pakai pemindai bersama (sadar kutip): ">" di dalam atribut
+    // seperti title="a>b" bukan penutup tag.
+    const gt = findTagEnd(html, lt);
     if (gt === -1) break;
     const inner = html.slice(lt + 1, gt).trim();
     i = gt + 1;
@@ -170,7 +157,7 @@ export function parseHtmlTree(html: string): DomNode[] {
       if (closeAt === -1) {
         i = len;
       } else {
-        const closeGt = html.indexOf(">", closeAt);
+        const closeGt = findTagEnd(html, closeAt);
         i = closeGt === -1 ? len : closeGt + 1;
       }
       continue;
@@ -239,6 +226,28 @@ export function highlightScript(path: number[]): string {
     JSON.stringify(path) +
     ";for(var i=0;i<p.length;i++){if(!el||!el.children||!el.children[p[i]])return;el=el.children[p[i]];}if(!el||el===document.body)return;el.style.outline='3px solid #6d28d9';el.style.outlineOffset='2px';el.scrollIntoView({block:'nearest'});}catch(e){}})();"
   );
+}
+
+/**
+ * Listener sorot yang tinggal di preview: parent mengirim
+ * { source: "codexa-highlight", path } lewat postMessage, sorotan
+ * berpindah tanpa memuat ulang iframe. Sorotan lama dibersihkan dulu.
+ * Dipakai CodeRunner dan Workspace supaya klik simpul DOM tidak
+ * membangun ulang seluruh preview.
+ */
+export function highlightListenerScript(): string {
+  return [
+    "(function(){",
+    "var prev=null;",
+    "function clear(){if(prev){try{prev.style.outline='';prev.style.outlineOffset='';}catch(e){}prev=null;}}",
+    "window.addEventListener('message',function(event){",
+    "var data=event.data;if(!data||data.source!=='codexa-highlight')return;",
+    "clear();",
+    "var p=data.path;if(!p||p.length===0)return;",
+    "try{var el=document.body;for(var i=0;i<p.length;i++){if(!el||!el.children||!el.children[p[i]])return;el=el.children[p[i]];}if(!el||el===document.body)return;el.style.outline='3px solid #6d28d9';el.style.outlineOffset='2px';el.scrollIntoView({block:'nearest'});prev=el;}catch(e){}",
+    "});",
+    "})();",
+  ].join("\n");
 }
 
 export type InspectorValue = {

@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { useProgress } from "@/components/ProgressProvider";
 import { Card, EmptyState, ProgressBar, SectionTitle } from "@/components/ui";
 import { Skeleton } from "@/components/Skeleton";
+import { localDateKey } from "@/lib/date";
+import { useClientDate } from "@/lib/useClientDate";
 import {
   levelFromXp,
   overallPercent,
@@ -20,7 +22,7 @@ function last28Days(ref: Date): string[] {
   for (let i = 27; i >= 0; i--) {
     const d = new Date(ref);
     d.setDate(d.getDate() - i);
-    days.push(d.toISOString().slice(0, 10));
+    days.push(localDateKey(d));
   }
   return days;
 }
@@ -28,28 +30,43 @@ function last28Days(ref: Date): string[] {
 export default function ProgressContent() {
   const { progress, loaded } = useProgress();
   // Tanggal dihitung setelah mount agar prerender statis tidak memakai waktu build.
-  const [now, setNow] = useState<Date | null>(null);
-  /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => {
-    setNow(new Date());
-  }, []);
-  /* eslint-enable react-hooks/set-state-in-effect */
+  const now = useClientDate();
   const percent = overallPercent(progress);
   const level = levelFromXp(progress.xp);
   const xpInLevel = xpIntoLevel(progress.xp);
-  const dailyEval = now ? evaluateDailyGoal(progress.daily, progress.goal, now) : null;
+  const dailyEval = useMemo(
+    () => (now ? evaluateDailyGoal(progress.daily, progress.goal, now) : null),
+    [now, progress.daily, progress.goal],
+  );
   const streak = dailyEval?.streak ?? 0;
-  const frozenSet = new Set(dailyEval?.frozenInStreak ?? []);
-  const activitySet = new Set(progress.activity);
-  const days = now ? last28Days(now) : [];
+  const frozenSet = useMemo(
+    () => new Set(dailyEval?.frozenInStreak ?? []),
+    [dailyEval],
+  );
+  const activitySet = useMemo(() => new Set(progress.activity), [progress.activity]);
+  const days = useMemo(() => (now ? last28Days(now) : []), [now]);
 
-  const completedLessons = progress.completed
-    .map((key) => {
-      const [pathId, lessonId] = key.split("/");
-      const found = getLesson(pathId, lessonId);
-      return found ? { ...found, key } : null;
-    })
-    .filter((x): x is NonNullable<typeof x> => x !== null);
+  const completedLessons = useMemo(
+    () =>
+      progress.completed
+        .map((key) => {
+          const [pathId, lessonId] = key.split("/");
+          const found = getLesson(pathId, lessonId);
+          return found ? { ...found, key } : null;
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null),
+    [progress.completed],
+  );
+
+  const pathStats = useMemo(
+    () =>
+      PATHS.map((path) => ({
+        path,
+        pct: pathPercent(progress, path.id),
+        count: pathCompletedCount(progress, path.id),
+      })),
+    [progress],
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -121,9 +138,7 @@ export default function ProgressContent() {
         <Card className="overflow-hidden">
           <ul className="divide-y divide-line">
             {loaded ? (
-              PATHS.map((path) => {
-              const pct = pathPercent(progress, path.id);
-              const count = pathCompletedCount(progress, path.id);
+              pathStats.map(({ path, pct, count }) => {
               return (
                 <li key={path.id} className="flex items-center gap-4 px-5 py-4">
                   <span className="min-w-0 flex-1">
@@ -162,12 +177,13 @@ export default function ProgressContent() {
             {days.map((day) => (
               <span
                 key={day}
-                title={
+                role="img"
+                aria-label={
                   activitySet.has(day)
                     ? `${day}: belajar`
                     : frozenSet.has(day)
                       ? `${day}: ditutup freeze`
-                      : day
+                      : `${day}: tidak ada aktivitas`
                 }
                 className={`aspect-square w-full rounded-md ${
                   activitySet.has(day)

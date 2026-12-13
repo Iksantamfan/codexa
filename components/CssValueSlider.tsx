@@ -27,6 +27,10 @@ export default function CssValueSlider({
   onApply: (text: string) => void;
   onClose: () => void;
 }) {
+  const closeBtn =
+    "min-h-11 shrink-0 rounded-lg px-3 text-xs font-semibold text-white/70 transition-colors hover:bg-white/10 active:bg-white/15";
+  const stepBtn =
+    "flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/5 text-lg font-bold text-white/85 transition-colors hover:bg-white/10 active:bg-white/15";
   if (token.kind === "color") {
     const hex = token.hex ?? "#000000";
     return (
@@ -42,7 +46,7 @@ export default function CssValueSlider({
             type="button"
             onClick={onClose}
             aria-label="Tutup pengatur nilai"
-            className="min-h-11 shrink-0 rounded-lg px-3 text-xs font-semibold text-white/70 transition-colors hover:bg-white/10 active:bg-white/15"
+            className={closeBtn}
           >
             Tutup
           </button>
@@ -89,7 +93,26 @@ export default function CssValueSlider({
   const range = rangeForToken(token);
   const num = token.num ?? 0;
   const unit = token.unit ?? "";
-  if (!range) return null;
+  if (!range) {
+    return (
+      <div className="border-b border-white/10 bg-[#211d33] px-3 py-3">
+        <div className="flex items-center justify-between gap-2">
+          <p className="min-w-0 text-xs text-white/75">
+            Nilai {token.property} {token.raw} tidak bisa diatur dengan
+            slider.
+          </p>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Tutup pengatur nilai"
+            className={closeBtn}
+          >
+            Tutup
+          </button>
+        </div>
+      </div>
+    );
+  }
   const step = range.step;
   const shown = Math.max(range.min, Math.min(range.max, num));
   const applyNum = (next: number) => {
@@ -120,7 +143,7 @@ export default function CssValueSlider({
           type="button"
           aria-label="Kurangi nilai"
           onClick={() => applyNum(num - step)}
-          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/5 text-lg font-bold text-white/85 transition-colors hover:bg-white/10 active:bg-white/15"
+          className={stepBtn}
         >
           −
         </button>
@@ -138,7 +161,7 @@ export default function CssValueSlider({
           type="button"
           aria-label="Tambah nilai"
           onClick={() => applyNum(num + step)}
-          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-white/5 text-lg font-bold text-white/85 transition-colors hover:bg-white/10 active:bg-white/15"
+          className={stepBtn}
         >
           +
         </button>

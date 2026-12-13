@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { translateError } from "@/lib/friendly-errors";
 
 /**
@@ -16,7 +16,7 @@ export default function FriendlyErrorText({
   className?: string;
 }) {
   const [showOriginal, setShowOriginal] = useState(false);
-  const friendly = translateError(raw);
+  const friendly = useMemo(() => translateError(raw), [raw]);
   if (!friendly) {
     const text = /^Error:/i.test(raw.trim()) ? raw : `Error: ${raw}`;
     return <span className={className}>{text}</span>;

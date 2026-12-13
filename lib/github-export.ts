@@ -4,7 +4,7 @@
  *
  * Alur yang dipakai panel:
  * 1. Cek repo tujuan lewat GitHub API. Kalau tidak ada dan pengguna
- *    memilih "Buat repo baru", repo dibuat dulu (publik, lewat API).
+ *    memilih "Buat repo baru", repo dibuat dulu (privat, lewat API).
  * 2. Tiap file dikirim lewat Contents API (PUT). Kalau file sudah ada
  *    di repo, sha lama diambil dulu lewat GET supaya isinya ditimpa,
  *    bukan gagal.
@@ -50,11 +50,19 @@ export function isValidRepoName(name: string): boolean {
   return /^[A-Za-z0-9._-]+$/.test(name);
 }
 
-/** Cek kasar apakah string kelihatan seperti token GitHub (classic ghp_, fine-grained github_pat_, atau OAuth). */
+/**
+ * Cek ketat apakah string kelihatan seperti token GitHub yang sah:
+ * token classic/OAuth diawali ghp_/gho_/ghu_/ghs_/ghr_/ghx_ lalu
+ * tepat 36 karakter alfanumerik, token fine-grained diawali
+ * github_pat_ lalu 22 karakter, garis bawah, lalu 59 karakter.
+ * Prefix saja tidak cukup, token palsu atau terpotong ditolak.
+ */
 export function looksLikeGithubToken(token: string): boolean {
   const t = token.trim();
-  if (t.length < 20) return false;
-  return /^(ghp_|github_pat_|gho_|ghu_|ghs_|ghr_|ghx_)/.test(t);
+  return (
+    /^gh[pousrx]_[A-Za-z0-9]{36}$/.test(t) ||
+    /^github_pat_[A-Za-z0-9]{22}_[A-Za-z0-9]{59}$/.test(t)
+  );
 }
 
 export function repoUrl(owner: string, repo: string): string {

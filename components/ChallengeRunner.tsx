@@ -6,7 +6,12 @@ import FriendlyErrorText from "./FriendlyErrorText";
 import HintSteps from "./HintSteps";
 import { Badge } from "./ui";
 import type { Challenge } from "@/lib/challenges";
-import { LEVEL_LABEL } from "@/lib/challenges";
+import {
+  buildSimplePreviewDoc,
+  CODE_LANGUAGE_CHIP,
+  CODE_LANGUAGE_LABEL,
+  LEVEL_LABEL,
+} from "@/lib/challenges";
 import {
   gradeChallenge,
   renderedTextForChallenge,
@@ -17,26 +22,6 @@ import {
   saveChallengeResult,
 } from "@/lib/challenge-progress";
 import { saveSubmissionRemote } from "@/lib/challenge-submissions";
-
-const LANGUAGE_LABEL: Record<string, string> = {
-  html: "HTML",
-  css: "CSS",
-  javascript: "JavaScript",
-};
-
-const LANGUAGE_CHIP: Record<string, { background: string; color: string }> = {
-  html: { background: "#fff7ed", color: "#9a3412" },
-  css: { background: "#eff6ff", color: "#1d4ed8" },
-  javascript: { background: "#fefce8", color: "#854d0e" },
-};
-
-function buildPreviewDoc(code: string, language: string): string {
-  if (language === "css") {
-    return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33} ${code}</style></head><body><h1>Judul contoh</h1><p>Ini paragraf contoh untuk melihat hasil CSS kamu.</p><a href="#">Contoh link</a></body></html>`;
-  }
-  if (/<!doctype|<html/i.test(code)) return code;
-  return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33}</style></head><body>${code}</body></html>`;
-}
 
 export default function ChallengeRunner({
   challenge,
@@ -52,6 +37,7 @@ export default function ChallengeRunner({
 }) {
   const draftKey = `codexa-challenge-draft-${challenge.id}`;
   const [code, setCode] = useState(challenge.starterCode);
+  const [editorKey, setEditorKey] = useState(0);
   const [results, setResults] = useState<GradeResult[] | null>(null);
   const [grading, setGrading] = useState(false);
   const [graded, setGraded] = useState(false);
@@ -64,12 +50,17 @@ export default function ChallengeRunner({
   }, [code]);
 
   // Muat draft dari localStorage setelah mount, bukan saat render awal,
-  // supaya HTML server dan hasil hydrate pertama tetap sama.
+  // supaya HTML server dan hasil hydrate pertama tetap sama. Editor
+  // di-remount sekali supaya dokumennya pasti berisi draft, bukan
+  // starter code (pola yang sama seperti BugDetective).
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(draftKey);
-      if (saved !== null) setCode(saved);
+      if (saved !== null && saved !== challenge.starterCode) {
+        setCode(saved);
+        setEditorKey((k) => k + 1);
+      }
       const prev = loadChallengeResult(challenge.id);
       if (prev?.passed) setPassedBefore(true);
     } catch {
@@ -142,6 +133,7 @@ export default function ChallengeRunner({
     setResults(null);
     setGraded(false);
     setSavedNote("");
+    setEditorKey((k) => k + 1);
     try {
       window.localStorage.removeItem(draftKey);
     } catch {
@@ -150,7 +142,17 @@ export default function ChallengeRunner({
   };
 
   const previewDoc =
-    challenge.language === "javascript" ? null : buildPreviewDoc(code, challenge.language);
+    challenge.language === "javascript"
+      ? null
+      : buildSimplePreviewDoc(code, challenge.language);
+
+  // Preview baru berarti belum dimuat: reset penanda supaya tulisan
+  // "Memuat preview" tidak tertinggal dari preview sebelumnya.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    setPreviewLoaded(false);
+  }, [previewDoc]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   return (
     <div className="flex flex-col gap-6">
@@ -158,9 +160,9 @@ export default function ChallengeRunner({
         <Badge tone="accent">{LEVEL_LABEL[challenge.level]}</Badge>
         <span
           className="inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium"
-          style={LANGUAGE_CHIP[challenge.language]}
+          style={CODE_LANGUAGE_CHIP[challenge.language]}
         >
-          {LANGUAGE_LABEL[challenge.language]}
+          {CODE_LANGUAGE_LABEL[challenge.language]}
         </span>
         <Badge tone="soft">{challenge.xp} XP</Badge>
         {passedBefore ? <Badge tone="accent">Sudah lolos</Badge> : null}
@@ -172,10 +174,11 @@ export default function ChallengeRunner({
 
       <div className="overflow-hidden rounded-2xl border border-line">
         <CodeMirrorEditor
+          key={editorKey}
           fileId={challenge.id}
           fileName={`${challenge.id}.${challenge.language === "javascript" ? "js" : challenge.language}`}
           language={challenge.language}
-          initialContent={challenge.starterCode}
+          initialContent={code}
           onChange={setCode}
         />
       </div>
@@ -237,6 +240,13 @@ export default function ChallengeRunner({
                   aria-hidden="true"
                 >
                   {result ? (result.passed ? "✓" : "✕") : "·"}
+                </span>
+                <span className="sr-only">
+                  {result
+                    ? result.passed
+                      ? "Lolos"
+                      : "Belum lolos"
+                    : "Belum dinilai"}
                 </span>
                 <span className="text-ink-soft">
                   {test.label}

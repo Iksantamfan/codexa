@@ -1,5 +1,5 @@
 import PortfolioSettings from "@/components/PortfolioSettings";
-import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/server";
+import { getCurrentUser, SUPABASE_CONFIGURED } from "@/lib/supabase/server";
 
 export const metadata = {
   title: "Portofolio - Codexa",
@@ -7,21 +7,19 @@ export const metadata = {
     "Terbitkan portofolio belajar ngodingmu jadi satu halaman publik.",
 };
 
-export default async function PortfolioPage() {
-  let initialName = "Pembelajar";
+/** Nama tampilan pengguna saat ini, atau "Pembelajar" bila belum masuk. */
+async function getDisplayName(): Promise<string> {
+  const user = await getCurrentUser();
+  if (!user) return "Pembelajar";
+  return (
+    (user.user_metadata?.display_name as string | undefined) ||
+    user.email?.split("@")[0] ||
+    "Pembelajar"
+  );
+}
 
-  if (SUPABASE_CONFIGURED) {
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user) {
-      initialName =
-        (user.user_metadata?.display_name as string | undefined) ||
-        user.email?.split("@")[0] ||
-        "Pembelajar";
-    }
-  }
+export default async function PortfolioPage() {
+  const initialName = await getDisplayName();
 
   return <PortfolioSettings initialName={initialName} />;
 }

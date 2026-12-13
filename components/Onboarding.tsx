@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * Pengenalan singkat saat pertama kali masuk, untuk tamu maupun pengguna
@@ -25,6 +25,11 @@ const STEPS = [
 
 export default function Onboarding() {
   const [open, setOpen] = useState(false);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
+  // Elemen yang sedang fokus sebelum dialog dibuka, supaya fokus bisa
+  // dikembalikan ke sana saat dialog ditutup.
+  const previouslyFocusedRef = useRef<Element | null>(null);
 
   // Cek setelah mount supaya HTML server dan hasil hydrate pertama sama.
   /* eslint-disable react-hooks/set-state-in-effect */
@@ -36,6 +41,49 @@ export default function Onboarding() {
     }
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
+
+  // Saat dialog terbuka: simpan fokus lama, pindah fokus ke tombol
+  // tutup, tangkap Tab di dalam dialog (focus trap) dan Escape untuk
+  // menutup. Saat dialog tertutup, kembalikan fokus ke elemen semula.
+  useEffect(() => {
+    if (!open) return;
+    previouslyFocusedRef.current = document.activeElement;
+    closeButtonRef.current?.focus();
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        close();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const dialog = dialogRef.current;
+      if (!dialog) return;
+      const focusable = Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => !el.hasAttribute("disabled"));
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    }
+
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      const prev = previouslyFocusedRef.current;
+      if (prev instanceof HTMLElement) prev.focus();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open ]);
 
   function close() {
     try {
@@ -50,6 +98,7 @@ export default function Onboarding() {
 
   return (
     <div
+      ref={dialogRef}
       className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-4 sm:items-center"
       role="dialog"
       aria-modal="true"
@@ -81,6 +130,7 @@ export default function Onboarding() {
           ))}
         </ol>
         <button
+          ref={closeButtonRef}
           type="button"
           onClick={close}
           className="mt-5 min-h-11 w-full rounded-lg bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-accent-strong"

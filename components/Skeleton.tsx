@@ -52,8 +52,8 @@ export function WorkspaceSkeleton() {
             <Skeleton className="h-8 w-28 rounded-t-lg" />
             <Skeleton className="h-8 w-24 rounded-t-lg" />
           </div>
-          {[88, 70, 82, 56, 74, 64].map((w, i) => (
-            <Skeleton key={i} className="h-3.5" style={{ width: `${w}%` }} />
+          {[88, 70, 82, 56, 74, 64].map((w) => (
+            <Skeleton key={w} className="h-3.5" style={{ width: `${w}%` }} />
           ))}
         </div>
       </div>

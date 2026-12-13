@@ -35,7 +35,10 @@ export async function loadRemoteSnippets(
       .select("id, name, category, code, note, created_at, updated_at")
       .eq("user_id", userId)
       .order("updated_at", { ascending: false });
-    if (error || !data) return null;
+    if (error || !data) {
+      if (error) console.warn("[snippet] gagal memuat snippet remote:", error);
+      return null;
+    }
     return (data as SnippetRow[])
       .map((row) =>
         normalizeSnippet({
@@ -60,6 +63,11 @@ export async function upsertRemoteSnippet(
 ): Promise<boolean> {
   try {
     const supabase = createClient();
+    // onConflict "id": id adalah primary key tabel dan RLS membatasi
+    // baris ke pemiliknya saja (lihat migrasi snippets), jadi upsert
+    // tidak bisa menimpa snippet pengguna lain. Tidak ada unique
+    // constraint (user_id, id), jadi "user_id,id" tidak bisa dipakai
+    // sebagai target konflik di sini.
     const { error } = await supabase.from("snippets").upsert(
       {
         id: snippet.id,
@@ -73,6 +81,7 @@ export async function upsertRemoteSnippet(
       },
       { onConflict: "id" },
     );
+    if (error) console.warn("[snippet] gagal menyimpan snippet remote:", error);
     return !error;
   } catch {
     return false;
@@ -90,6 +99,7 @@ export async function deleteRemoteSnippet(
       .delete()
       .eq("user_id", userId)
       .eq("id", snippetId);
+    if (error) console.warn("[snippet] gagal menghapus snippet remote:", error);
     return !error;
   } catch {
     return false;

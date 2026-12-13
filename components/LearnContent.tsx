@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useProgress } from "@/components/ProgressProvider";
 import { Badge, Card, EmptyState, ProgressBar, SectionTitle } from "@/components/ui";
 import { pathCompletedCount, pathPercent } from "@/lib/progress";
@@ -30,20 +30,23 @@ export default function LearnContent({ q = "" }: { q?: string }) {
     setPlacement((prev) => (prev ? removeSkip(prev, key) : prev));
   };
   const query = q.trim().toLowerCase();
-  const matches = (text: string) => !query || text.toLowerCase().includes(query);
 
-  const visiblePaths = PATHS.map((path) => ({
-    path,
-    lessons: path.lessons.filter(
-      (lesson) =>
-        matches(lesson.title) ||
-        matches(lesson.description) ||
-        matches(path.title),
-    ),
-  })).filter(({ lessons }) => lessons.length > 0);
-  const totalMatches = visiblePaths.reduce(
-    (sum, { lessons }) => sum + lessons.length,
-    0,
+  const visiblePaths = useMemo(() => {
+    const matches = (text: string) =>
+      !query || text.toLowerCase().includes(query);
+    return PATHS.map((path) => ({
+      path,
+      lessons: path.lessons.filter(
+        (lesson) =>
+          matches(lesson.title) ||
+          matches(lesson.description) ||
+          matches(path.title),
+      ),
+    })).filter(({ lessons }) => lessons.length > 0);
+  }, [query]);
+  const totalMatches = useMemo(
+    () => visiblePaths.reduce((sum, { lessons }) => sum + lessons.length, 0),
+    [visiblePaths],
   );
 
   return (
@@ -70,7 +73,12 @@ export default function LearnContent({ q = "" }: { q?: string }) {
         </p>
       </header>
 
-      {mounted && !placement ? (
+      {!mounted ? (
+        <div
+          aria-hidden="true"
+          className="h-[76px] animate-pulse rounded-2xl bg-surface-soft"
+        />
+      ) : !placement ? (
         <Link href="/tes-penempatan" className="block">
           <Card className="overflow-hidden transition-colors hover:bg-surface-soft">
             <div className="flex items-center gap-4 px-5 py-4 sm:px-6">

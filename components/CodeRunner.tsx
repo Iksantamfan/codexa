@@ -3,7 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LessonExample, LessonExercise } from "@/lib/curriculum";
 import { friendlyErrorRuntimeScript } from "@/lib/friendly-errors";
-import { highlightScript, keyToPath } from "@/lib/dom-visualizer";
+import {
+  highlightListenerScript,
+  highlightScript,
+  keyToPath,
+} from "@/lib/dom-visualizer";
 import type { DomNode, InspectorValue } from "@/lib/dom-visualizer";
 import {
   COMPARE_DEFAULT_OPACITY,
@@ -20,6 +24,7 @@ import type { CssValueToken } from "@/lib/css-values";
 import CssValueSlider from "./CssValueSlider";
 import { formatCode } from "@/lib/code-format";
 import type { FormatLanguage } from "@/lib/code-format";
+import { escapeForScriptTag, escapeForStyleTag } from "@/lib/workspace";
 import { findTagPairAt } from "@/lib/tag-pair";
 import type { TagPair } from "@/lib/tag-pair";
 import TagPairBar from "./TagPairBar";
@@ -90,6 +95,16 @@ function injectHighlight(doc: string, path: number[]): string {
   return doc + script;
 }
 
+/** Listener sorot di preview: sorotan pindah lewat postMessage. */
+const HIGHLIGHT_LISTENER_TAG = `<script>${highlightListenerScript()}</script>`;
+
+function injectHighlightListener(doc: string): string {
+  if (/<\/body>/i.test(doc)) {
+    return doc.replace(/<\/body>/i, `${HIGHLIGHT_LISTENER_TAG}</body>`);
+  }
+  return doc + HIGHLIGHT_LISTENER_TAG;
+}
+
 type SrcDocOptions = {
   highlightPath?: number[] | null;
   inspectExpr?: string;
@@ -108,18 +123,18 @@ function buildSrcDoc(
       : doc;
   const expr = opts.inspectExpr?.trim() ?? "";
   if (language === "css") {
-    return withHighlight(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33} ${code}</style></head><body>${CSS_SAMPLE_BODY}</body></html>`);
+    return withHighlight(injectHighlightListener(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33} ${escapeForStyleTag(code)}</style></head><body>${CSS_SAMPLE_BODY}</body></html>`));
   }
   if (language === "javascript") {
     const safe = code.replace(/<\/script/gi, "<\\/script");
     const inspectEval = expr
-      ? `\ntry { var __codexaVal = eval(${JSON.stringify(expr)}); window.parent.postMessage({ source: 'codexa-runner', type: 'inspect', values: [{ kind: __kindOf(__codexaVal), text: __previewOf(__codexaVal) }] }, '*'); } catch (__codexaErr) { window.parent.postMessage({ source: 'codexa-runner', type: 'inspect', values: [{ kind: 'error', text: __codexaErr.message }] }, '*'); }`
+      ? `\ntry { var __codexaVal = eval(${escapeForScriptTag(JSON.stringify(expr))}); window.parent.postMessage({ source: 'codexa-runner', type: 'inspect', values: [{ kind: __kindOf(__codexaVal), text: __previewOf(__codexaVal) }] }, '*'); } catch (__codexaErr) { window.parent.postMessage({ source: 'codexa-runner', type: 'inspect', values: [{ kind: 'error', text: __codexaErr.message }] }, '*'); }`
       : "";
     const slowEval =
       (opts.slowVars ?? []).length > 0
         ? `\n${slowVarReportScript(opts.slowVars ?? [])}`
         : "";
-    return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:ui-monospace,monospace;padding:16px;color:#221d33;background:#fff}pre{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}</style></head><body><pre id="out"></pre>${SENSOR_BRIDGE_TAG}<script>
+    return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:ui-monospace,monospace;padding:16px;color:#221d33;background:#fff}pre{white-space:pre-wrap;word-break:break-word;font-size:13px;line-height:1.6}</style></head><body><pre id="out"></pre>${SENSOR_BRIDGE_TAG}${HIGHLIGHT_LISTENER_TAG}<script>
 ${friendlyErrorRuntimeScript()}
 const out = document.getElementById('out');
 function showErr(raw){ var f = window.__codexaFriendlyError ? window.__codexaFriendlyError(raw) : null; out.textContent += (f || ('Error: ' + raw)) + '\\n'; try { window.parent.postMessage({ source: 'codexa-runner', type: 'error', values: [{ kind: 'error', text: String(raw) }] }, '*'); } catch(e){} }
@@ -133,8 +148,8 @@ ${safe}${inspectEval}${slowEval}
 } catch (e) { showErr(e.message); }
 </script></body></html>`;
   }
-  if (/<!doctype|<html/i.test(code)) return withHighlight(code);
-  return withHighlight(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33}</style></head><body>${code}</body></html>`);
+  if (/<!doctype|<html/i.test(code)) return withHighlight(injectHighlightListener(code));
+  return withHighlight(injectHighlightListener(`<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33}</style></head><body>${code}</body></html>`));
 }
 
 function renderedText(code: string, language: string): string {
@@ -212,6 +227,14 @@ export default function CodeRunner({
   useEffect(() => {
     lessonKeyRef.current = lessonKey;
   });
+  // Callback parent disimpan di ref supaya `run` bisa dibungkus
+  // useCallback tanpa menutup callback lama.
+  const onExerciseDoneRef = useRef(onExerciseDone);
+  const onRunResultRef = useRef(onRunResult);
+  useEffect(() => {
+    onExerciseDoneRef.current = onExerciseDone;
+    onRunResultRef.current = onRunResult;
+  });
   const recordPatternOnce = (
     pattern: ErrorPatternId,
     source: "error" | "static",
@@ -281,6 +304,14 @@ export default function CodeRunner({
     }
   }, [code, draftKey, restored]);
 
+  // Aktifkan lagi penyimpanan draft setelah reset (restored sempat
+  // dimatikan supaya starter code tidak langsung tersimpan ulang).
+  useEffect(() => {
+    if (restored) return;
+    const timer = window.setTimeout(() => setRestored(true), 0);
+    return () => window.clearTimeout(timer);
+  }, [restored]);
+
   // Terapkan posisi kursor yang diminta toolbar setelah React merender
   // nilai baru (berlaku untuk jalur execCommand dan jalur manual).
   useEffect(() => {
@@ -296,12 +327,23 @@ export default function CodeRunner({
 
   // Tangkap nilai console dari iframe latihan (postMessage tetap bisa
   // keluar dari iframe yang di-sandbox, hanya akses DOM yang diblokir).
+  // Pesan HANYA diterima dari iframe preview ini: origin iframe srcDoc
+  // adalah "null" dan event.source harus contentWindow iframe. Tanpa
+  // cek ini, halaman lain / kode user bisa memalsukan pesan
+  // `source: "codexa-runner"`.
   useEffect(() => {
+    const isInspectorValue = (v: unknown): v is InspectorValue =>
+      typeof v === "object" &&
+      v !== null &&
+      typeof (v as InspectorValue).kind === "string" &&
+      typeof (v as InspectorValue).text === "string";
     const handler = (event: MessageEvent) => {
+      if (event.origin !== "null") return;
+      if (event.source !== iframeRef.current?.contentWindow) return;
       const data = event.data as {
         source?: string;
         type?: string;
-        values?: InspectorValue[];
+        values?: unknown;
         ms?: unknown;
       } | null;
       // Laboratorium Sensor HP: kode latihan meminta getar.
@@ -323,7 +365,9 @@ export default function CodeRunner({
         return;
       }
       if (!data || data.source !== "codexa-runner") return;
-      const values = Array.isArray(data.values) ? data.values : [];
+      const values = Array.isArray(data.values)
+        ? data.values.filter(isInspectorValue)
+        : [];
       // Laporan Pola Kesalahan: pesan error runtime dari iframe.
       if (data.type === "error") {
         const text = values[0]?.text;
@@ -338,7 +382,12 @@ export default function CodeRunner({
           setSlowVars((prev) => {
             const next = [...prev];
             for (const v of vars) {
-              if (typeof v.name !== "string") continue;
+              if (
+                typeof v.name !== "string" ||
+                typeof v.kind !== "string" ||
+                typeof v.text !== "string"
+              )
+                continue;
               const i = next.findIndex((x) => x.name === v.name);
               if (i >= 0) next[i] = v;
               else next.push(v);
@@ -360,41 +409,59 @@ export default function CodeRunner({
     return () => window.removeEventListener("message", handler);
   }, []);
 
-  // Sorotan berubah: bangun ulang preview supaya skrip sorot ikut.
-  // Nilai lama dibersihkan karena iframe dimuat ulang dan mengirim
-  // ulang nilai-nilainya.
-  /* eslint-disable react-hooks/set-state-in-effect */
+  // Sorotan berubah: kirim jalur ke preview lewat postMessage, jangan
+  // bangun ulang iframe (dulu tiap klik simpul DOM memuat ulang
+  // preview dan menghapus nilai console). inspectExpr juga sengaja
+  // tidak ikut: ekspresi hanya dieksekusi saat "Lihat nilai" ditekan.
+  const highlightPathRef = useRef<number[] | null>(null);
+  useEffect(() => {
+    highlightPathRef.current = highlightPath;
+  });
+  const postHighlight = useCallback(() => {
+    try {
+      iframeRef.current?.contentWindow?.postMessage(
+        { source: "codexa-highlight", path: highlightPathRef.current ?? [] },
+        "*",
+      );
+    } catch {
+      // Iframe belum siap, sorotan diterapkan saat load berikutnya.
+    }
+  }, []);
   useEffect(() => {
     if (srcDoc === null) return;
-    setDevValues([]);
-    setInspectResult(null);
-    setSrcDoc(
-      buildSrcDoc(code, exercise.language, { highlightPath, inspectExpr }),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [highlightPath]);
-  /* eslint-enable react-hooks/set-state-in-effect */
+    postHighlight();
+  }, [highlightPath, srcDoc, postHighlight]);
 
-  // Toolbar simbol: sisip di posisi kursor textarea. execCommand menjaga
-  // riwayat undo bawaan browser; kalau tidak tersedia, sisip manual
-  // lewat state.
+  // Toolbar simbol: sisip di posisi kursor textarea. setRangeText
+  // adalah API modern pengganti document.execCommand("insertText");
+  // execCommand hanya dipakai sebagai fallback kalau setRangeText
+  // tidak tersedia. State disinkronkan dari ta.value yang baru,
+  // bukan dari nilai basi.
   const insertSymbol = (text: string, cursorOffset?: number) => {
     const ta = textareaRef.current;
     if (!ta) return;
     ta.focus();
     const offset = cursorOffset ?? text.length;
-    if (
-      typeof document.execCommand === "function" &&
-      document.execCommand("insertText", false, text)
-    ) {
-      pendingSelectionRef.current =
-        (ta.selectionStart ?? 0) - (text.length - offset);
-      return;
-    }
     const start = ta.selectionStart ?? ta.value.length;
     const end = ta.selectionEnd ?? ta.value.length;
+    try {
+      ta.setRangeText(text, start, end, "end");
+    } catch {
+      if (
+        typeof document.execCommand === "function" &&
+        document.execCommand("insertText", false, text)
+      ) {
+        pendingSelectionRef.current =
+          (ta.selectionStart ?? 0) - (text.length - offset);
+        setCode(ta.value);
+        return;
+      }
+      setCode(ta.value.slice(0, start) + text + ta.value.slice(end));
+      pendingSelectionRef.current = start + offset;
+      return;
+    }
     pendingSelectionRef.current = start + offset;
-    setCode(ta.value.slice(0, start) + text + ta.value.slice(end));
+    setCode(ta.value);
   };
 
   const insertPair = (open: string, close: string) => {
@@ -406,23 +473,31 @@ export default function CodeRunner({
     if (start !== end) {
       const selected = ta.value.slice(start, end);
       ta.focus();
-      if (
-        typeof document.execCommand === "function" &&
-        document.execCommand("insertText", false, open + selected + close)
-      ) {
+      try {
+        ta.setRangeText(open + selected + close, start, end, "end");
         pendingSelectionRef.current = ta.selectionStart ?? 0;
+        setCode(ta.value);
+        return;
+      } catch {
+        if (
+          typeof document.execCommand === "function" &&
+          document.execCommand("insertText", false, open + selected + close)
+        ) {
+          pendingSelectionRef.current = ta.selectionStart ?? 0;
+          setCode(ta.value);
+          return;
+        }
+        pendingSelectionRef.current =
+          start + open.length + selected.length + close.length;
+        setCode(
+          ta.value.slice(0, start) +
+            open +
+            selected +
+            close +
+            ta.value.slice(end),
+        );
         return;
       }
-      pendingSelectionRef.current =
-        start + open.length + selected.length + close.length;
-      setCode(
-        ta.value.slice(0, start) +
-          open +
-          selected +
-          close +
-          ta.value.slice(end),
-      );
-      return;
     }
     insertSymbol(open + close, open.length);
   };
@@ -448,13 +523,13 @@ export default function CodeRunner({
   // Mode Jalan Lambat (hanya JavaScript): jalankan awalan kode sampai
   // batas langkah di iframe yang sama seperti Jalankan biasa, lalu
   // laporkan nilai variabel tingkat atas di langkah itu.
-  const exitSlow = () => {
+  const exitSlow = useCallback(() => {
     setSlowActive(false);
     setSlowPlan(null);
     setSlowStepIdx(-1);
     setSlowVars([]);
     setSlowPrevValues([]);
-  };
+  }, []);
 
   const startSlow = () => {
     const current = textareaRef.current?.value ?? code;
@@ -531,48 +606,54 @@ export default function CodeRunner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slowActive, slowStepIdx, slowPlan]);
 
-  const run = (codeArg?: string) => {
-    if (slowActive) exitSlow();
-    runSeqRef.current += 1;
-    const current = codeArg ?? code;
-    const text = renderedText(current, exercise.language);
-    const results: CheckResult[] = exercise.checks.map((check) => ({
-      label: check.label,
-      passed:
-        check.kind === "code"
-          ? current.includes(check.needle)
-          : text.includes(check.needle),
-    }));
-    setChecks(results);
-    setSrcDoc(
-      buildSrcDoc(current, exercise.language, { highlightPath, inspectExpr }),
-    );
-    setLoaded(false);
-    setDevValues([]);
-    setInspectResult(null);
-    const allPassed = results.length > 0 && results.every((r) => r.passed);
-    doneRef.current = allPassed;
-    if (allPassed) recordSnapshot(current, "run");
-    // Laporan Pola Kesalahan: Jalankan gagal dan kodenya punya bukti
-    // konkret (tag tidak ditutup, properti CSS asing, kurung atau kutip
-    // tidak berpasangan), catat polanya. Kode yang bersih tapi ceknya
-    // gagal karena isi belum lengkap tidak dicatat.
-    if (!allPassed) {
-      const found = analyzeCode(current, exercise.language);
-      if (found) recordPatternOnce(found, "static");
-    }
-    try {
-      if (allPassed) {
-        window.localStorage.setItem(doneKey, "1");
-      } else {
-        window.localStorage.removeItem(doneKey);
+  // Dibungkus useCallback supaya identitasnya stabil: handler
+  // one-hand dan pesan iframe tidak menutup state lama, dan error
+  // asinkron iframe setelah run tetap dicatat lewat ref.
+  const run = useCallback(
+    (codeArg?: string) => {
+      if (slowActive) exitSlow();
+      runSeqRef.current += 1;
+      const current = codeArg ?? code;
+      const text = renderedText(current, exercise.language);
+      const results: CheckResult[] = exercise.checks.map((check) => ({
+        label: check.label,
+        passed:
+          check.kind === "code"
+            ? current.includes(check.needle)
+            : text.includes(check.needle),
+      }));
+      setChecks(results);
+      setSrcDoc(
+        buildSrcDoc(current, exercise.language, { highlightPath, inspectExpr }),
+      );
+      setLoaded(false);
+      setDevValues([]);
+      setInspectResult(null);
+      const allPassed = results.length > 0 && results.every((r) => r.passed);
+      doneRef.current = allPassed;
+      if (allPassed) recordSnapshot(current, "run");
+      // Laporan Pola Kesalahan: Jalankan gagal dan kodenya punya bukti
+      // konkret (tag tidak ditutup, properti CSS asing, kurung atau kutip
+      // tidak berpasangan), catat polanya. Kode yang bersih tapi ceknya
+      // gagal karena isi belum lengkap tidak dicatat.
+      if (!allPassed) {
+        const found = analyzeCode(current, exercise.language);
+        if (found) recordPatternOnce(found, "static");
       }
-    } catch {
-      // Abaikan.
-    }
-    onExerciseDone?.(allPassed);
-    onRunResult?.(allPassed);
-  };
+      try {
+        if (allPassed) {
+          window.localStorage.setItem(doneKey, "1");
+        } else {
+          window.localStorage.removeItem(doneKey);
+        }
+      } catch {
+        // Abaikan.
+      }
+      onExerciseDoneRef.current?.(allPassed);
+      onRunResultRef.current?.(allPassed);
+    },
+    [code, exercise, highlightPath, inspectExpr, slowActive, exitSlow],
+  );
 
   // Mode Satu Tangan: daftarkan tombol Jalankan ke bilah bawah.
   // runRef selalu menunjuk ke run terbaru, jadi pendaftaran cukup
@@ -660,10 +741,24 @@ export default function CodeRunner({
     }
     ta.focus();
     ta.setSelectionRange(0, current.length);
-    const ok =
-      typeof document.execCommand === "function" &&
-      document.execCommand("insertText", false, formatted);
-    if (!ok) setCode(formatted);
+    let ok = false;
+    try {
+      ta.setRangeText(formatted, 0, current.length, "end");
+      ok = true;
+      setCode(ta.value);
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      if (
+        typeof document.execCommand === "function" &&
+        document.execCommand("insertText", false, formatted)
+      ) {
+        setCode(ta.value);
+      } else {
+        setCode(formatted);
+      }
+    }
     setFormatNote("Kode dirapikan");
     window.setTimeout(() => setFormatNote(null), 1500);
     window.setTimeout(() => detectTagPair(), 0);
@@ -714,15 +809,30 @@ export default function CodeRunner({
       current.slice(0, token.from) + text + current.slice(token.to);
     ta.focus();
     ta.setSelectionRange(token.from, token.to);
-    const ok =
-      typeof document.execCommand === "function" &&
-      document.execCommand("insertText", false, text);
-    if (!ok) setCode(newCode);
+    let ok = false;
+    try {
+      ta.setRangeText(text, token.from, token.to, "end");
+      ok = true;
+      setCode(ta.value);
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      if (
+        typeof document.execCommand === "function" &&
+        document.execCommand("insertText", false, text)
+      ) {
+        setCode(ta.value);
+      } else {
+        setCode(newCode);
+      }
+    }
     if (srcDoc !== null) {
+      // Rebuild tanpa inspectExpr: perubahan slider bukan pemicu
+      // inspeksi, ekspresi hanya jalan saat "Lihat nilai" ditekan.
       setSrcDoc(
         buildSrcDoc(newCode, exercise.language, {
           highlightPath,
-          inspectExpr,
         }),
       );
       setLoaded(false);
@@ -761,6 +871,10 @@ export default function CodeRunner({
     setSlowVars([]);
     setSlowPrevValues([]);
     doneRef.current = false;
+    // Reset supaya autosave tidak langsung menulis ulang starter
+    // code sebagai draft sebelum efek muat selesai; efek di bawah
+    // mengaktifkan kembali penyimpanan setelah reset.
+    setRestored(false);
     try {
       window.localStorage.removeItem(draftKey);
       window.localStorage.removeItem(doneKey);
@@ -842,6 +956,7 @@ export default function CodeRunner({
           <button
             type="button"
             onClick={() => run()}
+            aria-label="Jalankan kode"
             className="min-h-11 rounded-lg bg-accent px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-accent-strong"
           >
             Jalankan
@@ -992,7 +1107,10 @@ export default function CodeRunner({
               title="Preview hasil kode"
               sandbox="allow-scripts"
               srcDoc={srcDoc}
-              onLoad={() => setLoaded(true)}
+              onLoad={() => {
+                setLoaded(true);
+                postHighlight();
+              }}
               className="h-full w-full rounded-card border border-line bg-white"
             />
             {compareOn && targetSrcDoc ? (
@@ -1070,7 +1188,7 @@ export default function CodeRunner({
       </div>
 
       {checks !== null ? (
-        <div>
+        <div aria-live="polite">
           <p className="text-xs font-semibold text-muted">Hasil cek</p>
           {allPassed ? (
             <p className="mt-2 rounded-lg bg-accent-soft px-3 py-2 text-sm font-medium text-accent-ink">

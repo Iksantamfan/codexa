@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LessonExample } from "@/lib/curriculum";
 import { buildNarration } from "@/lib/narrator";
 
@@ -40,10 +40,16 @@ export default function CodeNarrator({
   /** Langkah aktif: -1 pendahuluan, 0..steps.length-1 baris kode. */
   const [stepIndex, setStepIndex] = useState(-1);
   const [error, setError] = useState<string | null>(null);
+  /** Kalau tidak ada suara Indonesia, pakai suara lain dan kabari. */
+  const [voiceNote, setVoiceNote] = useState<string | null>(null);
 
   const stepRef = useRef(-1);
   const sessionRef = useRef(0);
   const voiceRef = useRef<SpeechSynthesisVoice | null>(null);
+  const onActiveLineChangeRef = useRef(onActiveLineChange);
+  useEffect(() => {
+    onActiveLineChangeRef.current = onActiveLineChange;
+  }, [onActiveLineChange]);
 
   useEffect(() => {
     if (
@@ -54,10 +60,15 @@ export default function CodeNarrator({
     }
     const pickVoice = () => {
       const voices = window.speechSynthesis.getVoices();
-      voiceRef.current =
-        voices.find((v) => v.lang?.toLowerCase().startsWith("id")) ??
-        voices[0] ??
-        null;
+      const idVoice = voices.find((v) =>
+        v.lang?.toLowerCase().startsWith("id"),
+      );
+      voiceRef.current = idVoice ?? voices[0] ?? null;
+      setVoiceNote(
+        !idVoice && voiceRef.current
+          ? `Suara bahasa Indonesia tidak ditemukan di perangkat ini, memakai suara ${voiceRef.current.lang ?? "lain"} jadi pelafalan bisa terdengar Inggris.`
+          : null,
+      );
     };
     pickVoice();
     window.speechSynthesis.addEventListener("voiceschanged", pickVoice);
@@ -66,8 +77,15 @@ export default function CodeNarrator({
   }, []);
 
   // Berhenti bicara saat contoh berganti (pindah pelajaran) dan saat
-  // komponen dilepas.
+  // komponen dilepas. Status dan langkah ikut di-reset, supaya
+  // stepIndex lama tidak menunjuk steps baru yang panjangnya beda.
+  /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
+    stepRef.current = -1;
+    setStepIndex(-1);
+    setStatus("idle");
+    setError(null);
+    onActiveLineChangeRef.current(null);
     return () => {
       sessionRef.current += 1;
       if (typeof window !== "undefined" && "speechSynthesis" in window) {
@@ -75,41 +93,52 @@ export default function CodeNarrator({
       }
     };
   }, [example.code]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
-  const finish = () => {
+  const finish = useCallback(() => {
     stepRef.current = -1;
     setStepIndex(-1);
     setStatus("idle");
-    onActiveLineChange(null);
-  };
+    onActiveLineChangeRef.current(null);
+  }, []);
 
-  const speakAt = (index: number) => {
-    const current = narrationRef.current;
-    if (index >= current.steps.length) {
-      finish();
-      return;
-    }
-    const text = index === -1 ? current.intro : current.steps[index].speech;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = "id-ID";
-    utterance.rate = 0.95;
-    if (voiceRef.current) utterance.voice = voiceRef.current;
-    const token = sessionRef.current;
-    utterance.onend = () => {
-      if (token !== sessionRef.current) return;
-      speakAt(index + 1);
-    };
-    utterance.onerror = (event) => {
-      if (token !== sessionRef.current) return;
-      if (event.error === "canceled" || event.error === "interrupted") return;
-      setError("Suara berhenti mendadak. Coba tekan Dengarkan lagi.");
-      finish();
-    };
-    stepRef.current = index;
-    setStepIndex(index);
-    onActiveLineChange(index === -1 ? null : current.steps[index].lineNo);
-    window.speechSynthesis.speak(utterance);
-  };
+  const speakAtRef = useRef<(index: number) => void>(() => {});
+  const speakAt = useCallback(
+    (index: number) => {
+      const current = narrationRef.current;
+      if (index >= current.steps.length) {
+        finish();
+        return;
+      }
+      const text = index === -1 ? current.intro : current.steps[index].speech;
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = "id-ID";
+      utterance.rate = 0.95;
+      if (voiceRef.current) utterance.voice = voiceRef.current;
+      const token = sessionRef.current;
+      utterance.onend = () => {
+        if (token !== sessionRef.current) return;
+        speakAtRef.current(index + 1);
+      };
+      utterance.onerror = (event) => {
+        if (token !== sessionRef.current) return;
+        if (event.error === "canceled" || event.error === "interrupted")
+          return;
+        setError("Suara berhenti mendadak. Coba tekan Dengarkan lagi.");
+        finish();
+      };
+      stepRef.current = index;
+      setStepIndex(index);
+      onActiveLineChangeRef.current(
+        index === -1 ? null : current.steps[index].lineNo,
+      );
+      window.speechSynthesis.speak(utterance);
+    },
+    [finish],
+  );
+  useEffect(() => {
+    speakAtRef.current = speakAt;
+  }, [speakAt]);
 
   const start = () => {
     if (
@@ -136,6 +165,10 @@ export default function CodeNarrator({
   };
 
   const resume = () => {
+    // Naikkan sesi dan batalkan dulu: tanpa ini, utterance lama yang
+    // masih antre bisa lolos cek token dan speakAt jalan ganda.
+    sessionRef.current += 1;
+    window.speechSynthesis.cancel();
     setError(null);
     setStatus("playing");
     speakAt(stepRef.current);
@@ -212,6 +245,11 @@ export default function CodeNarrator({
       </div>
 
       <div className="border-t border-line px-4 py-3">
+        {voiceNote ? (
+          <p className="mb-2 text-xs leading-relaxed text-muted">
+            {voiceNote}
+          </p>
+        ) : null}
         {error ? (
           <p className="text-sm leading-relaxed text-ink">{error}</p>
         ) : status === "idle" ? (

@@ -111,6 +111,15 @@ const RULES: FriendlyErrorRule[] = [
   },
 ];
 
+/**
+ * Regex dikompilasi sekali di level modul, bukan `new RegExp` tiap
+ * aturan tiap kali translateError dipanggil.
+ */
+const COMPILED_RULES = RULES.map((rule) => ({
+  ...rule,
+  re: new RegExp(rule.pattern, "i"),
+}));
+
 /** Buang awalan "Error: ", "Uncaught ..." dan "ReferenceError: " dari pesan. */
 function normalizeErrorMessage(raw: string): string {
   return raw
@@ -135,8 +144,8 @@ export function translateError(raw: string): FriendlyError | null {
   const original = raw.trim();
   if (!original) return null;
   const msg = normalizeErrorMessage(original);
-  for (const rule of RULES) {
-    const m = msg.match(new RegExp(rule.pattern, "i"));
+  for (const rule of COMPILED_RULES) {
+    const m = msg.match(rule.re);
     if (m) {
       return {
         title: fill(rule.title, m),

@@ -27,7 +27,7 @@ type ScannedTag = {
   kind: "open" | "close" | "void";
 };
 
-const VOID_TAGS = new Set([
+export const VOID_TAGS = new Set([
   "area",
   "base",
   "br",
@@ -45,10 +45,15 @@ const VOID_TAGS = new Set([
 ]);
 
 /** Tag yang isinya mentah: tidak diparse sebagai tag. */
-const RAW_TAGS = new Set(["script", "style", "pre", "textarea"]);
+export const RAW_TAGS = new Set(["script", "style", "pre", "textarea"]);
 
-/** Cari ">" penutup tag, abaikan yang ada di dalam tanda kutip. */
-function findTagEnd(code: string, lt: number): number {
+/**
+ * Cari ">" penutup tag, abaikan yang ada di dalam tanda kutip.
+ * Satu-satunya pemindai ujung tag di codebase: dipakai tag-pair,
+ * code-format, dan dom-visualizer supaya ketiganya berperilaku sama
+ * (dulu dom-visualizer memakai indexOf(">") tanpa sadar kutip).
+ */
+export function findTagEnd(code: string, lt: number): number {
   let quote: string | null = null;
   for (let i = lt + 1; i < code.length; i++) {
     const ch = code[i];

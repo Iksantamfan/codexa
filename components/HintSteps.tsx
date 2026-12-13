@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 /**
  * Hint bertahap: hint dibuka satu per satu, dari yang paling samar ke
@@ -9,6 +9,11 @@ import { useState } from "react";
  */
 export default function HintSteps({ hints }: { hints: string[] }) {
   const [shown, setShown] = useState(0);
+  // Kalau soal berganti (hints baru), mulai lagi dari hint pertama.
+  const hintsKey = hints.join("\n");
+  useEffect(() => {
+    setShown(0);
+  }, [hintsKey]);
   if (hints.length === 0) return null;
   if (shown === 0) {
     return (

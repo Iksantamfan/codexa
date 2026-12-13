@@ -43,15 +43,38 @@ export function getDuelUserId(): Promise<string | null> {
 const DUEL_COLUMNS =
   "id, code, challenge_id, host_id, host_name, guest_id, guest_name, status, host_passed, host_passed_tests, host_passed_at, guest_passed, guest_passed_tests, guest_passed_at, winner_id, created_at, started_at";
 
+function isNonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0;
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === "string";
+}
+
 function isDuelRow(value: unknown): value is DuelRow {
   if (typeof value !== "object" || value === null) return false;
   const row = value as Record<string, unknown>;
   return (
-    typeof row.id === "string" &&
-    typeof row.code === "string" &&
-    typeof row.challenge_id === "string" &&
-    typeof row.host_id === "string" &&
-    typeof row.status === "string"
+    isNonEmptyString(row.id) &&
+    isNonEmptyString(row.code) &&
+    isNonEmptyString(row.challenge_id) &&
+    isNonEmptyString(row.host_id) &&
+    typeof row.host_name === "string" &&
+    isNullableString(row.guest_id) &&
+    typeof row.guest_name === "string" &&
+    (row.status === "waiting" ||
+      row.status === "playing" ||
+      row.status === "finished" ||
+      row.status === "cancelled") &&
+    typeof row.host_passed === "boolean" &&
+    typeof row.host_passed_tests === "number" &&
+    isNullableString(row.host_passed_at) &&
+    typeof row.guest_passed === "boolean" &&
+    typeof row.guest_passed_tests === "number" &&
+    isNullableString(row.guest_passed_at) &&
+    isNullableString(row.winner_id) &&
+    typeof row.created_at === "string" &&
+    isNullableString(row.started_at)
   );
 }
 
@@ -79,7 +102,7 @@ export async function createDuel(
       if (!error && data && isDuelRow(data)) {
         return { duel: data, message: "Duel berhasil dibuat." };
       }
-      if (error && !error.message.includes("duels_code_key")) {
+      if (error && error.code !== "23505") {
         return { duel: null, message: "Duel gagal dibuat, coba lagi sebentar lagi." };
       }
     }
@@ -141,6 +164,8 @@ export async function joinDuel(
       .eq("id", duelId)
       .eq("status", "waiting")
       .is("guest_id", null)
+      // Host tidak boleh gabung ke duelnya sendiri sebagai lawan.
+      .neq("host_id", user.id)
       .select("id")
       .maybeSingle();
     if (error) {
@@ -158,31 +183,57 @@ export async function joinDuel(
 /**
  * Simpan progres pengerjaan sendiri (jumlah test lolos). Dipanggil
  * tiap kali pemain menekan Periksa jawaban di ruang duel.
+ * Hanya duel yang sedang berlangsung yang bisa diperbarui, dan
+ * status lolos tidak pernah bisa diturunkan kembali jadi belum lolos.
+ * Kalau `userId` diisi, peran juga dicocokkan dengan id peserta di
+ * baris duel (host hanya boleh mengubah kolom host, tamu kolom tamu).
  */
 export async function updateDuelProgress(
   duelId: string,
   role: "host" | "guest",
   passed: boolean,
   passedTests: number,
+  userId?: string,
 ): Promise<boolean> {
   try {
     const supabase = createClient();
+    const current = await loadDuelById(duelId);
+    if (!current || current.status !== "playing") return false;
+    if (userId !== undefined) {
+      const ownerId = role === "host" ? current.host_id : current.guest_id;
+      if (ownerId !== userId) return false;
+    }
+    // Sudah lolos tidak bisa diturunkan: pertahankan passed dan
+    // jumlah test tertinggi yang pernah dicapai.
+    const wasPassed =
+      role === "host" ? current.host_passed : current.guest_passed;
+    const prevTests =
+      role === "host"
+        ? current.host_passed_tests
+        : current.guest_passed_tests;
+    const nextPassed = wasPassed || passed;
+    const nextTests = Math.max(0, Math.max(prevTests, passedTests));
     const fields =
       role === "host"
         ? {
-            host_passed: passed,
-            host_passed_tests: passedTests,
-            ...(passed ? { host_passed_at: new Date().toISOString() } : {}),
+            host_passed: nextPassed,
+            host_passed_tests: nextTests,
+            ...(nextPassed && !current.host_passed_at
+              ? { host_passed_at: new Date().toISOString() }
+              : {}),
           }
         : {
-            guest_passed: passed,
-            guest_passed_tests: passedTests,
-            ...(passed ? { guest_passed_at: new Date().toISOString() } : {}),
+            guest_passed: nextPassed,
+            guest_passed_tests: nextTests,
+            ...(nextPassed && !current.guest_passed_at
+              ? { guest_passed_at: new Date().toISOString() }
+              : {}),
           };
     const { error } = await supabase
       .from("duels")
       .update(fields)
-      .eq("id", duelId);
+      .eq("id", duelId)
+      .eq("status", "playing");
     return !error;
   } catch {
     return false;
@@ -191,8 +242,10 @@ export async function updateDuelProgress(
 
 /**
  * Klaim kemenangan setelah lolos semua test. Hanya berhasil kalau
- * belum ada pemenang; kondisi ditulis di query supaya yang lolos
- * duluan di server yang menang, walau keduanya lolos hampir bersamaan.
+ * pengklaim adalah peserta duel yang sedang berlangsung, sudah lolos
+ * semua test, dan belum ada pemenang; kondisi ditulis di query supaya
+ * yang lolos duluan di server yang menang, walau keduanya lolos
+ * hampir bersamaan.
  */
 export async function claimDuelWin(
   duelId: string,
@@ -200,11 +253,20 @@ export async function claimDuelWin(
 ): Promise<boolean> {
   try {
     const supabase = createClient();
+    const current = await loadDuelById(duelId);
+    if (!current || current.status !== "playing") return false;
+    const isHost = current.host_id === userId;
+    const isGuest = current.guest_id === userId;
+    if (!isHost && !isGuest) return false;
+    const claimerPassed = isHost ? current.host_passed : current.guest_passed;
+    if (!claimerPassed) return false;
     const { data, error } = await supabase
       .from("duels")
       .update({ winner_id: userId, status: "finished" })
       .eq("id", duelId)
+      .eq("status", "playing")
       .is("winner_id", null)
+      .eq(isHost ? "host_passed" : "guest_passed", true)
       .select("id")
       .maybeSingle();
     return !error && Boolean(data);

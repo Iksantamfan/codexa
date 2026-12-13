@@ -72,8 +72,11 @@ export function addSnapshot(
 
 /**
  * Kembali ke titik simpan: versi yang sedang berjalan ikut disimpan
- * dulu supaya tidak hilang. Mengembalikan kode tujuan dan daftar baru,
- * atau null kalau id tidak ditemukan.
+ * dulu supaya tidak hilang, kecuali kode itu sudah ada di daftar
+ * (misal bolak-balik antar dua titik simpan), supaya restore
+ * berulang tidak memenuhi kuota 20 dengan cepat.
+ * Mengembalikan kode tujuan dan daftar baru, atau null kalau id
+ * tidak ditemukan.
  */
 export function restoreSnapshot(
   list: CodeSnapshot[],
@@ -84,6 +87,9 @@ export function restoreSnapshot(
   const target = list.find((s) => s.id === id);
   if (!target) return null;
   if (target.code === currentCode) return { code: currentCode, list };
+  if (list.some((s) => s.code === currentCode)) {
+    return { code: target.code, list };
+  }
   return {
     code: target.code,
     list: addSnapshot(list, currentCode, "restore", createdAt),

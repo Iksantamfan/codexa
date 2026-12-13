@@ -58,28 +58,47 @@ export async function migrateGuestProgress(): Promise<ProgressState | null> {
   }
   const remote = await loadRemoteProgress();
   if (!remote) return null;
+  // Data tamu hanya dihapus bila SEMUA langkah sinkron berhasil. Kalau
+  // satu saja gagal, data tamu tetap tersimpan dan migrasi dicoba lagi
+  // saat masuk berikutnya.
+  let allOk = true;
   const missing = guest.completed.filter(
     (key) => !remote.completed.includes(key),
   );
   for (const key of missing) {
     const [pathId, lessonId] = key.split("/");
-    if (pathId && lessonId) await saveLessonRemote(pathId, lessonId, true);
+    if (pathId && lessonId) {
+      if (!(await saveLessonRemote(pathId, lessonId, true))) allOk = false;
+    }
   }
   // Target harian dan freeze tamu ikut pindah ke akun, digabung dengan
-  // yang sudah ada di akun supaya tidak ada yang tertimpa.
-  if (guestGoalChanged) {
-    await saveGoalRemote(
-      mergeGoalStates(guest.goal, remote.goal ?? defaultGoalState()),
-    );
+  // yang sudah ada di akun supaya tidak ada yang tertimpa. Hanya bila
+  // profil akun berhasil dibaca: kalau goal akun gagal dibaca, gabung
+  // dengan default akan menimpa target akun dengan target tamu.
+  if (guestGoalChanged && remote.goalLoaded) {
+    if (
+      !(await saveGoalRemote(
+        mergeGoalStates(guest.goal, remote.goal ?? defaultGoalState()),
+      ))
+    ) {
+      allOk = false;
+    }
+  } else if (guestGoalChanged) {
+    allOk = false;
   }
   if (guestQuiz) {
-    await saveQuizResultRemote(
-      GUEST_LESSON_PATH,
-      GUEST_LESSON_ID,
-      guestQuiz.score,
-      guestQuiz.total,
-    );
+    if (
+      !(await saveQuizResultRemote(
+        GUEST_LESSON_PATH,
+        GUEST_LESSON_ID,
+        guestQuiz.score,
+        guestQuiz.total,
+      ))
+    ) {
+      allOk = false;
+    }
   }
+  if (!allOk) return null;
   clearGuestProgress();
   try {
     window.localStorage.removeItem(

@@ -1,7 +1,11 @@
-import { CHALLENGES } from "./challenges";
-import { PROJECTS, totalLessons } from "./curriculum";
+import { CHALLENGES, totalChallengeXp } from "./challenges";
+import { PATHS, PROJECTS, totalLessons } from "./curriculum";
 import { PROJECT_DETAILS } from "./project-details";
-import { computeStreak, type ProgressState } from "./progress";
+import {
+  computeStreak,
+  XP_PER_LESSON,
+  type ProgressState,
+} from "./progress";
 
 /**
  * Portofolio Otomatis (Fitur Opus no 4).
@@ -140,32 +144,72 @@ export function slugifyName(name: string): string {
 }
 
 export function isValidSlug(slug: string): boolean {
-  return /^[a-z0-9]([a-z0-9-]{1,28}[a-z0-9])?$/.test(slug);
+  // Batas bawah disamakan dengan slugifyName yang bisa menghasilkan
+  // slug 1 karakter ("A" jadi "a"); batas atas tetap 30 karakter.
+  return /^[a-z0-9]([a-z0-9-]{0,28}[a-z0-9])?$/.test(slug);
 }
+
+/** XP tertinggi yang bisa didapat secara sah: semua pelajaran + semua tantangan. */
+export function maxPortfolioXp(): number {
+  return totalLessons() * XP_PER_LESSON + totalChallengeXp();
+}
+
+/** Kunci pelajaran yang benar-benar ada di kurikulum ("pathId/lessonId"). */
+function validLessonKeys(): Set<string> {
+  return new Set(
+    PATHS.flatMap((p) => p.lessons.map((l) => `${p.id}/${l.id}`)),
+  );
+}
+
+/** Cache hasil baca terakhir: localStorage dibaca tiap panggil, tapi JSON.parse diulang hanya kalau ada isi yang berubah. */
+let projectIdsCacheKey = "";
+let projectIdsCache: string[] = [];
 
 /** Proyek terpandu yang semua langkahnya sudah dicentang di perangkat ini. */
 export function completedProjectIds(): string[] {
   if (typeof window === "undefined") return [];
-  const done: string[] = [];
+  const raws: (string | null)[] = [];
   for (const project of PROJECTS) {
-    const detail = PROJECT_DETAILS[project.id];
-    if (!detail || detail.steps.length === 0) continue;
+    let raw: string | null = null;
     try {
-      const raw = window.localStorage.getItem(
+      raw = window.localStorage.getItem(
         `codexa-project-milestones-${project.id}`,
       );
-      if (!raw) continue;
+    } catch {
+      raw = null;
+    }
+    raws.push(raw);
+  }
+  const key = JSON.stringify(raws);
+  if (key === projectIdsCacheKey) return [...projectIdsCache];
+  const done: string[] = [];
+  for (let i = 0; i < PROJECTS.length; i += 1) {
+    const project = PROJECTS[i];
+    const detail = PROJECT_DETAILS[project.id];
+    if (!detail || detail.steps.length === 0) continue;
+    const raw = raws[i];
+    if (!raw) continue;
+    try {
       const parsed: unknown = JSON.parse(raw);
       if (!Array.isArray(parsed)) continue;
-      const checked = parsed.filter(
-        (n): n is number => typeof n === "number",
+      // Hanya indeks langkah yang sah (unik, dalam rentang) yang dihitung.
+      const checked = new Set(
+        parsed.filter(
+          (n): n is number =>
+            typeof n === "number" &&
+            Number.isInteger(n) &&
+            n >= 0 &&
+            n < detail.steps.length,
+        ),
       );
-      if (checked.length >= detail.steps.length) done.push(project.id);
+      if (checked.size >= detail.steps.length) done.push(project.id);
     } catch {
       // Penyimpanan tidak tersedia atau rusak, proyek dianggap belum selesai.
     }
   }
-  return done;
+  projectIdsCacheKey = key;
+  projectIdsCache = done;
+  return [...done];
 }
 
 /** Hitung statistik portofolio dari data perangkat saat ini. */
@@ -179,14 +223,30 @@ export function buildPortfolioStats(
       CHALLENGES.some((c) => c.id === id),
     ),
   );
+  // Hanya pelajaran yang ada di kurikulum yang dihitung; entri
+  // usang di progres tidak boleh membuat lessonsDone melebihi total.
+  const validKeys = validLessonKeys();
+  const lessonsDone = progress.completed.filter((key) =>
+    validKeys.has(key),
+  ).length;
+  const lessonsTotal = totalLessons();
+  // XP tantangan dijepit ke total XP semua tantangan, XP total
+  // dijepit ke batas sah supaya angka rusak tidak tampil.
+  const safeChallengeXp = Math.max(
+    0,
+    Math.min(challengeXp, totalChallengeXp()),
+  );
   return {
-    lessonsDone: progress.completed.length,
-    lessonsTotal: totalLessons(),
+    lessonsDone: Math.min(lessonsDone, lessonsTotal),
+    lessonsTotal,
     challengesDone: passed.size,
     challengesTotal: CHALLENGES.length,
     projectsDone: completedProjectIds().length,
     projectsTotal: PROJECTS.length,
-    xp: progress.xp + challengeXp,
+    xp: Math.max(
+      0,
+      Math.min(progress.xp + safeChallengeXp, maxPortfolioXp()),
+    ),
     streak: computeStreak(progress.activity),
   };
 }
@@ -210,14 +270,18 @@ export function normalizePortfolioStats(raw: unknown): PortfolioStats {
       ? Math.floor(value)
       : fallback;
   };
+  // Jepit angka "selesai" ke totalnya supaya tidak tampil 50/31.
+  const lessonsTotal = num("lessonsTotal", empty.lessonsTotal);
+  const challengesTotal = num("challengesTotal", empty.challengesTotal);
+  const projectsTotal = num("projectsTotal", empty.projectsTotal);
   return {
-    lessonsDone: num("lessonsDone", 0),
-    lessonsTotal: num("lessonsTotal", empty.lessonsTotal),
-    challengesDone: num("challengesDone", 0),
-    challengesTotal: num("challengesTotal", empty.challengesTotal),
-    projectsDone: num("projectsDone", 0),
-    projectsTotal: num("projectsTotal", empty.projectsTotal),
-    xp: num("xp", 0),
+    lessonsDone: Math.min(num("lessonsDone", 0), lessonsTotal),
+    lessonsTotal,
+    challengesDone: Math.min(num("challengesDone", 0), challengesTotal),
+    challengesTotal,
+    projectsDone: Math.min(num("projectsDone", 0), projectsTotal),
+    projectsTotal,
+    xp: Math.min(num("xp", 0), maxPortfolioXp()),
     streak: num("streak", 0),
   };
 }
@@ -232,10 +296,12 @@ export function normalizePortfolioWork(raw: unknown): PortfolioWork[] {
     const entry = item as Record<string, unknown>;
     const kind = entry.kind;
     const id = entry.id;
+    // Cek jenis dulu, baru id: jenis yang tidak dikenal ditolak
+    // sebelum id-nya dicocokkan ke daftar proyek/tantangan.
+    if (kind !== "project" && kind !== "challenge") continue;
     if (typeof id !== "string") continue;
     if (kind === "project" && !PROJECTS.some((p) => p.id === id)) continue;
     if (kind === "challenge" && !CHALLENGES.some((c) => c.id === id)) continue;
-    if (kind !== "project" && kind !== "challenge") continue;
     const key = `${kind}:${id}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -262,7 +328,9 @@ export function normalizePortfolioData(raw: unknown): PortfolioData | null {
     theme: normalizePortfolioTheme(obj.theme),
     works: normalizePortfolioWork(obj.works),
     stats: normalizePortfolioStats(obj.stats),
-    published: obj.published !== false,
+    // Field yang hilang berarti belum pernah diterbitkan: jangan
+    // anggap sudah terbit.
+    published: obj.published === true,
     updatedAt:
       typeof obj.updated_at === "string"
         ? obj.updated_at

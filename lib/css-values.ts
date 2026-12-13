@@ -480,14 +480,24 @@ type Candidate = {
 /** Cari semua kandidat token nilai di dalam teks nilai deklarasi. */
 function findCandidates(valueText: string): Candidate[] {
   const out: Candidate[] = [];
+  // Rentang yang sudah diklaim warna/fungsi: angka di dalamnya
+  // (misal 255 di rgba(255, 0, 0) atau 10 di url(a10.png)) bukan
+  // token panjang yang bisa digeser slider.
+  const claimed: { from: number; to: number }[] = [];
   const hexRe = /#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{3})(?![0-9a-fA-F])/g;
   let m: RegExpExecArray | null;
   while ((m = hexRe.exec(valueText)) !== null) {
     out.push({ from: m.index, to: m.index + m[0].length, text: m[0], kind: "color" });
+    claimed.push({ from: m.index, to: m.index + m[0].length });
   }
   const funcRe = /(?:rgba?|hsla?)\([^)]*\)/gi;
   while ((m = funcRe.exec(valueText)) !== null) {
     out.push({ from: m.index, to: m.index + m[0].length, text: m[0], kind: "color" });
+    claimed.push({ from: m.index, to: m.index + m[0].length });
+  }
+  const urlRe = /url\([^)]*\)/gi;
+  while ((m = urlRe.exec(valueText)) !== null) {
+    claimed.push({ from: m.index, to: m.index + m[0].length });
   }
   const wordRe = /\b[a-zA-Z]+\b/g;
   while ((m = wordRe.exec(valueText)) !== null) {
@@ -501,6 +511,9 @@ function findCandidates(valueText: string): Candidate[] {
     // Angka yang menempel di kata lain (misal di url) bukan nilai.
     const before = valueText[m.index - 1];
     if (before !== undefined && /[a-zA-Z0-9._-]/.test(before)) continue;
+    // Angka di dalam rentang yang sudah diklaim (rgba, url, hex).
+    const start = m.index;
+    if (claimed.some((r) => start >= r.from && start < r.to)) continue;
     out.push({ from: m.index, to: m.index + m[0].length, text: m[0], kind: "length" });
   }
   return out;

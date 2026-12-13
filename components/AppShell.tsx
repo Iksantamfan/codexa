@@ -3,13 +3,14 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  useMemo,
   useState,
   useSyncExternalStore,
   type FormEvent,
   type ReactNode,
 } from "react";
-import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import { useProgress } from "@/components/ProgressProvider";
+import { Icon, signOutAndRedirect } from "@/components/ui";
 import InstallBanner from "@/components/InstallBanner";
 import Onboarding from "@/components/Onboarding";
 import OneHandBar from "@/components/OneHandBar";
@@ -55,96 +56,6 @@ const TABS = [
   { href: "/progress", label: "Progress", icon: "chart" },
   { href: "/settings", label: "Settings", icon: "gear" },
 ] as const;
-
-function Icon({ name, className }: { name: string; className?: string }) {
-  const cls = className ?? "h-5 w-5";
-  switch (name) {
-    case "home":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M3 10.5 12 3l9 7.5V21h-6v-6h-6v6H3z" />
-        </svg>
-      );
-    case "book":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
-          <path strokeLinecap="round" strokeLinejoin="round" d="M4 20.5V5.5M20 18v3H6.5" />
-        </svg>
-      );
-    case "dictionary":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
-          <path strokeLinecap="round" strokeLinejoin="round" d="M4 20.5V5.5M20 18v3H6.5" />
-          <path strokeLinecap="round" d="M9 8h6M9 11.5h6" />
-        </svg>
-      );
-    case "compass":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <path strokeLinecap="round" strokeLinejoin="round" d="m15.5 8.5-2 5-5 2 2-5z" />
-        </svg>
-      );
-    case "code":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="m8 8-4 4 4 4M16 8l4 4-4 4M13 5l-2 14" />
-        </svg>
-      );
-    case "target":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
-          <circle cx="12" cy="12" r="9" />
-          <circle cx="12" cy="12" r="5" />
-          <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none" />
-        </svg>
-      );
-    case "swords":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M5 3l12 12M19 3 7 15M14.5 17.5 17 20l1.5-2.5M9.5 17.5 7 20l-1.5-2.5" />
-        </svg>
-      );
-    case "search":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
-          <circle cx="11" cy="11" r="7" />
-          <path strokeLinecap="round" d="m16.5 16.5 4.5 4.5" />
-        </svg>
-      );
-    case "folder":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-        </svg>
-      );
-    case "chart":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-        </svg>
-      );
-    case "id":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
-          <rect x="3" y="4" width="18" height="16" rx="2.5" />
-          <circle cx="8.5" cy="11" r="2" />
-          <path strokeLinecap="round" d="M5.8 16.5c.5-1.6 1.5-2.4 2.7-2.4s2.2.8 2.7 2.4M14 9.5h4.5M14 13h4.5" />
-        </svg>
-      );
-    case "gear":
-      return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={cls} aria-hidden="true">
-          <circle cx="12" cy="12" r="3.2" />
-          <path strokeLinecap="round" strokeLinejoin="round" d="M19 12a7 7 0 0 0-.15-1.4l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2.4-1.4L13.8 2h-3.6l-.35 2.6a7 7 0 0 0-2.4 1.4l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.8l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2.4 1.4l.35 2.6h3.6l.35-2.6a7 7 0 0 0 2.4-1.4l2.3 1 2-3.4-2-1.5c.1-.45.15-.92.15-1.4Z" />
-        </svg>
-      );
-    default:
-      return null;
-  }
-}
 
 function isActive(pathname: string, href: string) {
   return href === "/"
@@ -222,8 +133,8 @@ function Avatar({ name, size = "md" }: { name: string; size?: "md" | "sm" }) {
 
 function LevelBlock() {
   const { progress } = useProgress();
-  const level = levelFromXp(progress.xp);
-  const xpInLevel = xpIntoLevel(progress.xp);
+  const level = useMemo(() => levelFromXp(progress.xp), [progress.xp]);
+  const xpInLevel = useMemo(() => xpIntoLevel(progress.xp), [progress.xp]);
   return (
     <div className="rounded-card border border-line bg-surface-soft px-4 py-3.5">
       <div className="flex items-baseline justify-between">
@@ -261,12 +172,12 @@ function UserFooter({ name, email }: { name: string; email: string }) {
 
   async function handleLogout() {
     setSigningOut(true);
-    if (SUPABASE_CONFIGURED) {
-      const supabase = createClient();
-      await supabase.auth.signOut();
+    try {
+      await signOutAndRedirect(router);
+    } catch {
+      // Gagal keluar: kembalikan tombol supaya bisa dicoba lagi.
+      setSigningOut(false);
     }
-    router.push("/login");
-    router.refresh();
   }
 
   return (

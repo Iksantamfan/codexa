@@ -5,6 +5,7 @@ import {
   commandsForLanguage,
   matchVoiceCommand,
 } from "@/lib/voice-dictation";
+import { CODE_LANGUAGE_LABEL } from "@/lib/challenges";
 import type {
   VoiceCommandMatch,
   VoiceLanguage,
@@ -89,12 +90,6 @@ function errorMessage(error: string): string | null {
   return "Pengenalan suara gagal. Coba lagi atau ketuk salah satu perintah di bawah.";
 }
 
-const LANGUAGE_LABEL: Record<VoiceLanguage, string> = {
-  html: "HTML",
-  css: "CSS",
-  javascript: "JavaScript",
-};
-
 export default function VoiceDictation({
   language,
   onInsert,
@@ -123,6 +118,11 @@ export default function VoiceDictation({
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const ctorRef = useRef<SpeechRecognitionCtor | null>(null);
   const messageTimerRef = useRef<number | null>(null);
+  // Teks final terakhir yang sudah diproses di sesi dengar ini:
+  // sebagian browser memanggil onresult dua kali untuk hasil final
+  // yang sama (resultIndex tumpang tindih), tanpa ini perintah
+  // yang sama tersisip dua kali.
+  const lastFinalRef = useRef<string | null>(null);
 
   const dark = variant === "dark";
   const s = {
@@ -202,6 +202,9 @@ export default function VoiceDictation({
       if (interim) setHeard(interim);
       if (finalText) {
         const said = finalText.trim();
+        // Hasil final yang sama dari event ganda dilewati.
+        if (said && said === lastFinalRef.current) return;
+        lastFinalRef.current = said;
         setHeard("");
         setLastHeard(said);
         const match = matchVoiceCommand(said, language);
@@ -227,6 +230,7 @@ export default function VoiceDictation({
     recognitionRef.current = recognition;
     setHeard("");
     setMessage(null);
+    lastFinalRef.current = null;
     setListening(true);
     try {
       recognition.start();
@@ -365,7 +369,7 @@ export default function VoiceDictation({
 
           <div className="mt-3">
             <p className={`text-xs font-semibold ${s.cardText}`}>
-              Perintah yang bisa dipakai ({LANGUAGE_LABEL[language]})
+              Perintah yang bisa dipakai ({CODE_LANGUAGE_LABEL[language]})
             </p>
             <p className={`mt-0.5 text-xs leading-relaxed ${s.bodyText}`}>
               Ketuk perintah untuk menyisipkan kodenya langsung, tanpa

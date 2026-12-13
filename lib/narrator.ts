@@ -369,12 +369,18 @@ function describeJsLine(line: string): Omit<NarrationStep, "lineNo" | "lineText"
     entryId = "if-else";
   else if (/^\s*for\s*\(/.test(trimmed)) entryId = "for";
   else if (/^\s*while\s*\(/.test(trimmed)) entryId = "while";
+  // Deklarasi dicek SEBELUM bentuk nilai di kanannya: `let daftar =
+  // [1, 2]` itu pertama-tama deklarasi variabel, bukan sekadar
+  // "array". Sebaliknya properti objek (`nama: "Budi",` atau
+  // `obj.prop = ...`) tetap masuk "object".
+  else if (/^\s*(let|const|var)\b/.test(trimmed)) entryId = "let-const";
   else if (/=\s*\[/.test(trimmed)) entryId = "array";
   else if (/=\s*\{/.test(trimmed)) entryId = "object";
   else if (/^[\w$]+\s*:\s*.+,$/.test(trimmed)) entryId = "object";
   else if (/^[\w$]+\s*\.\w+\s*=/.test(trimmed)) entryId = "object";
-  else if (/^\s*(let|const|var)\b/.test(trimmed)) entryId = "let-const";
-  else if (/\breturn\b/.test(trimmed)) entryId = "function";
+  // `return` tidak punya entri kamus sendiri: jangan dipetakan ke
+  // "function" (dulu begitu), biarkan tanpa entri supaya narasi
+  // membacakan barisnya apa adanya.
   else if (/===|!==|>=|<=/.test(trimmed)) entryId = "operator-perbandingan";
   else if (/&&|\|\|/.test(trimmed)) entryId = "operator-logika";
   else if (/[+\-*/%]=?\s*[^=]/.test(trimmed) && /[a-zA-Z0-9_)\]]\s*[+\-*/%]\s*[a-zA-Z0-9_("]/.test(trimmed))

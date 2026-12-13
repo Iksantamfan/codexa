@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { PREVIEW_PRESETS, previewPreset } from "@/lib/responsive-preview";
 import type { PreviewSizeId } from "@/lib/responsive-preview";
 
@@ -17,6 +18,13 @@ export default function PreviewSizeSelector({
   onChange: (id: PreviewSizeId) => void;
 }) {
   const active = previewPreset(value);
+  // aria-live baru diumumkan setelah mount: tanpa ini, screen reader
+  // membacakan teks awal saat halaman pertama dimuat.
+  const [liveReady, setLiveReady] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setLiveReady(true), 0);
+    return () => window.clearTimeout(timer);
+  }, []);
   return (
     <div className="flex flex-wrap items-center gap-2">
       <div
@@ -40,7 +48,10 @@ export default function PreviewSizeSelector({
           </button>
         ))}
       </div>
-      <span className="text-xs text-muted" aria-live="polite">
+      <span
+        className="text-xs text-muted"
+        {...(liveReady ? { "aria-live": "polite" as const } : {})}
+      >
         {active.activeNote}
       </span>
     </div>

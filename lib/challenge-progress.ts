@@ -18,6 +18,21 @@ export type ChallengeResult = {
 
 const KEY = "codexa-challenges-v1";
 
+/** Validasi satu entri hasil tantangan dari simpanan luar. */
+function isChallengeResult(value: unknown): value is ChallengeResult {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return (
+    typeof v.passed === "boolean" &&
+    typeof v.passedTests === "number" &&
+    Number.isFinite(v.passedTests) &&
+    typeof v.totalTests === "number" &&
+    Number.isFinite(v.totalTests) &&
+    typeof v.code === "string" &&
+    typeof v.at === "string"
+  );
+}
+
 function loadAll(): Record<string, ChallengeResult> {
   if (typeof window === "undefined") return {};
   try {
@@ -25,7 +40,11 @@ function loadAll(): Record<string, ChallengeResult> {
     if (!raw) return {};
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== "object" || parsed === null) return {};
-    return parsed as Record<string, ChallengeResult>;
+    const out: Record<string, ChallengeResult> = {};
+    for (const [id, value] of Object.entries(parsed)) {
+      if (isChallengeResult(value)) out[id] = value;
+    }
+    return out;
   } catch {
     return {};
   }

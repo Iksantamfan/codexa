@@ -31,7 +31,16 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     }
 
     const emailTrimmed = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailTrimmed)) {
+    // Regex sengaja ketat: label domain harus berisi huruf, dan TLD
+    // minimal 2 huruf. Regex longgar sebelumnya menerima "a@b.c" dan
+    // sejenisnya yang hampir pasti bukan alamat sungguhan.
+    if (
+      emailTrimmed.length > 254 ||
+      !/^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(
+        emailTrimmed,
+      ) ||
+      emailTrimmed.includes("..")
+    ) {
       setError("Masukkan alamat email yang valid.");
       return;
     }
@@ -64,7 +73,13 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
       });
       setLoading(false);
       if (signUpError) {
-        setError(signUpError.message);
+        // Pesan mentah Supabase tidak ditampilkan: pesannya membedakan
+        // "email sudah terdaftar" dari "email tidak dikenal", jadi bisa
+        // dipakai menebak alamat mana yang punya akun. Semua kegagalan
+        // daftar memakai satu pesan generik yang sama.
+        setError(
+          "Tidak bisa membuat akun. Periksa email dan password kamu, lalu coba lagi.",
+        );
         return;
       }
       if (data.session) {
@@ -84,7 +99,9 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
     });
     setLoading(false);
     if (signInError) {
-      setError(signInError.message);
+      // Pesan generik yang sama untuk semua kegagalan masuk, supaya tidak
+      // bocor apakah emailnya terdaftar atau passwordnya yang salah.
+      setError("Email atau password salah. Coba lagi.");
       return;
     }
     router.push("/");
@@ -135,6 +152,8 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
                 maxLength={60}
                 autoComplete="name"
                 placeholder="Nama kamu"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "auth-error" : undefined}
                 className="w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
               />
             </div>
@@ -150,6 +169,8 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
               onChange={(e) => setEmail(e.target.value)}
               autoComplete="email"
               placeholder="kamu@email.com"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "auth-error" : undefined}
               className="w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
             />
           </div>
@@ -164,6 +185,8 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
               onChange={(e) => setPassword(e.target.value)}
               autoComplete={isRegister ? "new-password" : "current-password"}
               placeholder="Minimal 8 karakter"
+              aria-invalid={error ? true : undefined}
+              aria-describedby={error ? "auth-error" : undefined}
               className="w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
             />
           </div>
@@ -179,13 +202,15 @@ export default function AuthForm({ mode }: { mode: "login" | "register" }) {
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 autoComplete="new-password"
                 placeholder="Ulangi password"
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? "auth-error" : undefined}
                 className="w-full rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
               />
             </div>
           ) : null}
 
           {error ? (
-            <p role="alert" className="rounded-lg bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
+            <p id="auth-error" role="alert" className="rounded-lg bg-danger-soft px-3.5 py-2.5 text-sm text-danger">
               {error}
             </p>
           ) : null}

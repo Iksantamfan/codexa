@@ -1,3 +1,4 @@
+import { cache } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PROJECTS } from "@/lib/curriculum";
@@ -21,26 +22,36 @@ import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/server";
  */
 export const dynamic = "force-dynamic";
 
-async function loadPublicPortfolio(
-  slug: string,
-): Promise<PortfolioData | null> {
-  if (!SUPABASE_CONFIGURED) return null;
-  try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
-      .from("portfolios")
-      .select(
-        "slug, display_name, bio, theme, works, stats, published, updated_at",
-      )
-      .eq("slug", slug)
-      .eq("published", true)
-      .maybeSingle();
-    if (error || !data) return null;
-    return normalizePortfolioData(data);
-  } catch {
-    return null;
-  }
-}
+/**
+ * Di-cache per request: generateMetadata + komponen halaman memanggil
+ * fungsi ini dengan slug yang sama, jadi Supabase hanya ditanya sekali.
+ * Error dicatat ke log server lalu dikembalikan null (halaman 404),
+ * bukan ditelan diam-diam.
+ */
+const loadPublicPortfolio = cache(
+  async (slug: string): Promise<PortfolioData | null> => {
+    if (!SUPABASE_CONFIGURED) return null;
+    try {
+      const supabase = await createClient();
+      const { data, error } = await supabase
+        .from("portfolios")
+        .select(
+          "slug, display_name, bio, theme, works, stats, published, updated_at",
+        )
+        .eq("slug", slug)
+        .eq("published", true)
+        .maybeSingle();
+      if (error || !data) {
+        if (error) console.error("loadPublicPortfolio gagal:", error.message);
+        return null;
+      }
+      return normalizePortfolioData(data);
+    } catch (error) {
+      console.error("loadPublicPortfolio gagal:", error);
+      return null;
+    }
+  },
+);
 
 export async function generateMetadata({
   params,

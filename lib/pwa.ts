@@ -93,6 +93,11 @@ export function initPwaListeners(): void {
     installedFlag = true;
     notify();
   });
+  // Perubahan di tab lain (misal banner ditutup di tab lain) harus
+  // memperbarui snapshot di tab ini juga.
+  window.addEventListener("storage", (event) => {
+    if (event.key === DISMISS_KEY) notify();
+  });
 }
 
 export async function promptInstall(): Promise<
@@ -111,9 +116,13 @@ export function registerServiceWorker(): void {
   if (typeof window === "undefined") return;
   if (!("serviceWorker" in navigator)) return;
   if (process.env.NODE_ENV !== "production") return;
-  window.addEventListener("load", () => {
+  const register = () => {
     navigator.serviceWorker.register("/sw.js").catch(() => {
       // Gagal daftar tidak boleh mengganggu aplikasi
     });
-  });
+  };
+  // Event load bisa sudah lewat saat fungsi ini dipanggil (hidrasi
+  // lambat atau navigasi client-side); daftar langsung kalau begitu.
+  if (document.readyState === "complete") register();
+  else window.addEventListener("load", register);
 }

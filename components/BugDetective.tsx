@@ -8,6 +8,11 @@ import { Badge } from "./ui";
 import type { BugCase } from "@/lib/bug-cases";
 import { BUG_LEVEL_LABEL } from "@/lib/bug-cases";
 import {
+  buildSimplePreviewDoc,
+  CODE_LANGUAGE_CHIP,
+  CODE_LANGUAGE_LABEL,
+} from "@/lib/challenges";
+import {
   gradeChallenge,
   renderedTextForChallenge,
   type GradeResult,
@@ -16,26 +21,6 @@ import {
   loadBugCaseSolved,
   saveBugCaseSolved,
 } from "@/lib/bug-progress";
-
-const LANGUAGE_LABEL: Record<string, string> = {
-  html: "HTML",
-  css: "CSS",
-  javascript: "JavaScript",
-};
-
-const LANGUAGE_CHIP: Record<string, { background: string; color: string }> = {
-  html: { background: "#fff7ed", color: "#9a3412" },
-  css: { background: "#eff6ff", color: "#1d4ed8" },
-  javascript: { background: "#fefce8", color: "#854d0e" },
-};
-
-function buildPreviewDoc(code: string, language: string): string {
-  if (language === "css") {
-    return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33} ${code}</style></head><body><h1>Judul contoh</h1><p>Ini paragraf contoh untuk melihat hasil CSS kamu.</p><a href="#">Contoh link</a></body></html>`;
-  }
-  if (/<!doctype|<html/i.test(code)) return code;
-  return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33}</style></head><body>${code}</body></html>`;
-}
 
 function formatExpected(value: unknown): string {
   if (typeof value === "string") return `"${value}"`;
@@ -139,10 +124,18 @@ export default function BugDetective({ bugCase }: { bugCase: BugCase }) {
   };
 
   const isJs = bugCase.language === "javascript";
-  const userPreviewDoc = isJs ? null : buildPreviewDoc(code, bugCase.language);
+  const userPreviewDoc = isJs ? null : buildSimplePreviewDoc(code, bugCase.language);
   const targetPreviewDoc = isJs
     ? null
-    : buildPreviewDoc(bugCase.fixedCode, bugCase.language);
+    : buildSimplePreviewDoc(bugCase.fixedCode, bugCase.language);
+
+  // Preview baru berarti belum dimuat: reset penanda supaya tulisan
+  // "Memuat preview" tidak tertinggal dari preview sebelumnya.
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    setPreviewLoaded(false);
+  }, [userPreviewDoc]);
+  /* eslint-enable react-hooks/set-state-in-effect */
 
   return (
     <div className="flex flex-col gap-6">
@@ -150,9 +143,9 @@ export default function BugDetective({ bugCase }: { bugCase: BugCase }) {
         <Badge tone="accent">{BUG_LEVEL_LABEL[bugCase.level]}</Badge>
         <span
           className="inline-flex items-center rounded-md px-2.5 py-0.5 text-xs font-medium"
-          style={LANGUAGE_CHIP[bugCase.language]}
+          style={CODE_LANGUAGE_CHIP[bugCase.language]}
         >
-          {LANGUAGE_LABEL[bugCase.language]}
+          {CODE_LANGUAGE_LABEL[bugCase.language]}
         </span>
         <Badge tone="soft">{bugCase.xp} XP</Badge>
         {solvedBefore ? <Badge tone="accent">Sudah terpecahkan</Badge> : null}
@@ -271,6 +264,13 @@ export default function BugDetective({ bugCase }: { bugCase: BugCase }) {
                   aria-hidden="true"
                 >
                   {result ? (result.passed ? "✓" : "✕") : "·"}
+                </span>
+                <span className="sr-only">
+                  {result
+                    ? result.passed
+                      ? "Lolos"
+                      : "Belum lolos"
+                    : "Belum dinilai"}
                 </span>
                 <span className="text-ink-soft">
                   {test.label}

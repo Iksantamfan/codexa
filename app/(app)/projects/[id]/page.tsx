@@ -4,18 +4,26 @@ import ProjectDetailView from "@/components/ProjectDetail";
 import { PROJECTS } from "@/lib/curriculum";
 import { getProjectDetail } from "@/lib/project-details";
 
+export function generateStaticParams() {
+  return PROJECTS.map((p) => ({ id: p.id }));
+}
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ id: string }>;
 }) {
-  const { id } = await params;
-  const project = PROJECTS.find((p) => p.id === id);
-  if (!project) return { title: "Proyek tidak ditemukan - Codexa" };
-  return {
-    title: `${project.title} - Projects - Codexa`,
-    description: project.description,
-  };
+  try {
+    const { id } = await params;
+    const project = PROJECTS.find((p) => p.id === id);
+    if (!project) return { title: "Proyek tidak ditemukan - Codexa" };
+    return {
+      title: `${project.title} - Projects - Codexa`,
+      description: project.description,
+    };
+  } catch {
+    return { title: "Proyek tidak ditemukan - Codexa" };
+  }
 }
 
 export default async function ProjectPage({

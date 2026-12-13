@@ -12,25 +12,9 @@
 
 export type FormatLanguage = "html" | "css" | "javascript";
 
-const VOID_TAGS = new Set([
-  "area",
-  "base",
-  "br",
-  "col",
-  "embed",
-  "hr",
-  "img",
-  "input",
-  "link",
-  "meta",
-  "param",
-  "source",
-  "track",
-  "wbr",
-]);
-
-/** Tag yang isinya mentah: tidak diparse sebagai elemen. */
-const RAW_TAGS = new Set(["script", "style", "pre", "textarea"]);
+// Pemindai tag HTML dipakai bersama dengan tag-pair dan
+// dom-visualizer (satu definisi VOID_TAGS/RAW_TAGS/findTagEnd).
+import { RAW_TAGS, VOID_TAGS, findTagEnd } from "./tag-pair";
 
 /** Tag yang boleh tetap satu baris bersama teks di sekitarnya. */
 const INLINE_TAGS = new Set([
@@ -74,22 +58,6 @@ const INLINE_TAGS = new Set([
 /** Runtuhkan rangkaian whitespace jadi satu spasi. */
 function collapseWs(raw: string): string {
   return raw.replace(/\s+/g, " ");
-}
-
-/** Cari ">" penutup tag, abaikan yang ada di dalam tanda kutip. */
-function findTagEnd(code: string, lt: number): number {
-  let quote: string | null = null;
-  for (let i = lt + 1; i < code.length; i++) {
-    const ch = code[i];
-    if (quote) {
-      if (ch === quote) quote = null;
-    } else if (ch === '"' || ch === "'") {
-      quote = ch;
-    } else if (ch === ">") {
-      return i;
-    }
-  }
-  return -1;
 }
 
 type HtmlToken =
@@ -429,7 +397,11 @@ export function formatCss(code: string): string {
   // pertama yang disentuh, jadi nilai seperti url(http://x) aman.
   const normalizeDeclaration = (text: string): string => {
     if (depth === 0) return text;
-    const m = /^([a-zA-Z-][a-zA-Z0-9-]*)\s*:\s*(.*)$/.exec(text);
+    // Aturan @ (misal @media) dan selektor bukan deklarasi, jangan
+    // disentuh. Custom property (--warna) diterima seperti properti
+    // biasa.
+    if (text.startsWith("@")) return text;
+    const m = /^(--[a-zA-Z0-9-]+|[a-zA-Z-][a-zA-Z0-9-]*)\s*:\s*(.*)$/.exec(text);
     if (!m) return text;
     return `${m[1]}: ${m[2]}`;
   };
@@ -518,7 +490,10 @@ export function formatCss(code: string): string {
         depth > 0 &&
         pending !== "" &&
         !pending.endsWith(";") &&
-        /^([a-zA-Z-][a-zA-Z0-9-]*)\s*:/.test(pending)
+        // Komentar penutup di akhir bukan deklarasi: titik koma
+        // tidak boleh menempel setelah `*/`.
+        !pending.endsWith("*/") &&
+        /^(--[a-zA-Z0-9-]+|[a-zA-Z-][a-zA-Z0-9-]*)\s*:/.test(pending)
       ) {
         buf += ";";
       }
@@ -723,7 +698,17 @@ export function formatJs(code: string): string {
   let depth = 0;
   let state: JsScanState = { inBlockComment: false, inTemplate: false };
   for (const raw of lines) {
-    if (state.inBlockComment || state.inTemplate) {
+    if (state.inBlockComment) {
+      // Baris lanjutan komentar blok ikut diindentasi seperti baris
+      // kode (whitespace di dalam komentar tidak bermakna). Baris di
+      // dalam template literal sengaja tetap apa adanya, karena
+      // whitespace di sana memengaruhi hasil string.
+      const res = scanJsLine(raw, state);
+      state = res.state;
+      out.push(raw.trim() === "" ? "" : "  ".repeat(depth) + raw.trimStart());
+      continue;
+    }
+    if (state.inTemplate) {
       out.push(raw);
       const res = scanJsLine(raw, state);
       state = res.state;

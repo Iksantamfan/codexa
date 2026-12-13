@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { copyText } from "@/lib/clipboard";
 import {
   GITHUB_API_BASE,
   GITHUB_EXPORT_PREFS_KEY,
@@ -59,6 +60,18 @@ export default function GithubExport({ files }: { files: WorkspaceFile[] }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<ExportDone | null>(null);
   const [copyNote, setCopyNote] = useState<string | null>(null);
+  // Dipakai untuk membatalkan fetch dan menahan setState setelah
+  // komponen dilepas di tengah ekspor.
+  const mountedRef = useRef(true);
+  const abortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortRef.current?.abort();
+    };
+  }, []);
 
   // Muat preferensi (bukan token) setelah mount supaya HTML server
   // dan hasil hydrate pertama tetap sama.
@@ -87,25 +100,11 @@ export default function GithubExport({ files }: { files: WorkspaceFile[] }) {
     [files, projectName],
   );
 
-  const copyText = async (text: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopyNote("Tautan disalin.");
-      return;
-    } catch {
-      // Lanjut ke cara lama kalau clipboard API tidak bisa.
-    }
-    try {
-      const area = document.createElement("textarea");
-      area.value = text;
-      document.body.appendChild(area);
-      area.select();
-      document.execCommand("copy");
-      document.body.removeChild(area);
-      setCopyNote("Tautan disalin.");
-    } catch {
-      setCopyNote("Gagal menyalin. Salin manual dari tautan di atas.");
-    }
+  const copyLink = async (text: string) => {
+    const ok = await copyText(text);
+    setCopyNote(
+      ok ? "Tautan disalin." : "Gagal menyalin. Salin manual dari tautan di atas.",
+    );
   };
 
   const runExport = async () => {
@@ -113,29 +112,42 @@ export default function GithubExport({ files }: { files: WorkspaceFile[] }) {
     const cleanRepo = repo.trim();
     const cleanToken = token.trim();
     const cleanProject = projectName.trim() || "Proyek Codexa";
+    const controller = new AbortController();
+    abortRef.current = controller;
+    const { signal } = controller;
+    // Jangan ubah state setelah komponen dilepas di tengah ekspor.
+    const safeError = (msg: string | null) => {
+      if (mountedRef.current) setError(msg);
+    };
+    const safeDone = (d: ExportDone) => {
+      if (mountedRef.current) setDone(d);
+    };
+    const safeProgress = (d: { done: number; total: number }) => {
+      if (mountedRef.current) setProgress(d);
+    };
     if (!isValidGithubUsername(cleanOwner)) {
-      setError(
+      safeError(
         "Nama pengguna GitHub tidak valid. Pakai nama akun GitHub kamu, huruf dan angka, boleh ada strip di tengah.",
       );
       return;
     }
     if (!isValidRepoName(cleanRepo)) {
-      setError(
+      safeError(
         "Nama repo tidak valid. Pakai huruf, angka, titik, strip, atau garis bawah, maksimal 100 karakter.",
       );
       return;
     }
     if (!looksLikeGithubToken(cleanToken)) {
-      setError(
+      safeError(
         "Token tidak kelihatan seperti token GitHub. Token biasanya diawali ghp_ atau github_pat_. Ikuti panduan cara membuat token di bawah.",
       );
       return;
     }
     if (files.length === 0) {
-      setError("Belum ada file untuk diekspor.");
+      safeError("Belum ada file untuk diekspor.");
       return;
     }
-    setError(null);
+    safeError(null);
     setDone(null);
     setCopyNote(null);
     setExporting(true);
@@ -162,9 +174,10 @@ export default function GithubExport({ files }: { files: WorkspaceFile[] }) {
       // 1. Cek repo tujuan, dan buat dulu kalau belum ada.
       let repoRes = await fetch(repoApiUrl(cleanOwner, cleanRepo), {
         headers,
+        signal,
       });
       if (repoRes.status === 401) {
-        setError(parseGithubError(401, ""));
+        safeError(parseGithubError(401, ""));
         return;
       }
       if (repoRes.ok) {
@@ -173,7 +186,7 @@ export default function GithubExport({ files }: { files: WorkspaceFile[] }) {
             permissions?: { push?: boolean };
           };
           if (info.permissions && info.permissions.push === false) {
-            setError(
+            safeError(
               "Token ini hanya bisa membaca repo itu, tidak bisa menulis. Pakai token pemilik repo atau minta akses tulis.",
             );
             return;
@@ -183,15 +196,18 @@ export default function GithubExport({ files }: { files: WorkspaceFile[] }) {
         }
       } else if (repoRes.status === 404) {
         if (!createIfMissing) {
-          setError(parseGithubError(404, ""));
+          safeError(parseGithubError(404, ""));
           return;
         }
         const createRes = await fetch(`${GITHUB_API_BASE}/user/repos`, {
           method: "POST",
           headers: { ...headers, "Content-Type": "application/json" },
+          signal,
           body: JSON.stringify({
             name: cleanRepo,
-            private: false,
+            // Repo baru dibuat privat secara default: repo publik
+            // tanpa sadar bisa membocorkan kode dan nama pengguna.
+            private: true,
             description: "Dibuat dengan Codexa",
           }),
         });
@@ -199,21 +215,22 @@ export default function GithubExport({ files }: { files: WorkspaceFile[] }) {
           // Nama sudah dipakai, cek lagi siapa tahu repo-nya bisa diakses.
           repoRes = await fetch(repoApiUrl(cleanOwner, cleanRepo), {
             headers,
+            signal,
           });
           if (!repoRes.ok) {
-            setError(
+            safeError(
               "Repo dengan nama itu sudah ada tapi tidak bisa diakses. Cek nama pengguna dan izin token.",
             );
             return;
           }
         } else if (!createRes.ok) {
           const body = await createRes.text().catch(() => "");
-          setError(parseGithubError(createRes.status, body));
+          safeError(parseGithubError(createRes.status, body));
           return;
         }
       } else {
         const body = await repoRes.text().catch(() => "");
-        setError(parseGithubError(repoRes.status, body));
+        safeError(parseGithubError(repoRes.status, body));
         return;
       }
 
@@ -222,7 +239,7 @@ export default function GithubExport({ files }: { files: WorkspaceFile[] }) {
       const skipped: string[] = [];
       for (let i = 0; i < plan.length; i++) {
         const item = plan[i];
-        setProgress({ done: i, total: plan.length });
+        safeProgress({ done: i, total: plan.length });
         if (isEmptyFileContent(item.content)) {
           skipped.push(item.path);
           continue;
@@ -230,7 +247,7 @@ export default function GithubExport({ files }: { files: WorkspaceFile[] }) {
         try {
           const url = contentsApiUrl(cleanOwner, cleanRepo, item.path);
           let sha: string | undefined;
-          const getRes = await fetch(url, { headers });
+          const getRes = await fetch(url, { headers, signal });
           if (getRes.ok) {
             const existing = (await getRes.json()) as { sha?: string };
             if (typeof existing.sha === "string") sha = existing.sha;
@@ -244,6 +261,7 @@ export default function GithubExport({ files }: { files: WorkspaceFile[] }) {
           const putRes = await fetch(url, {
             method: "PUT",
             headers: { ...headers, "Content-Type": "application/json" },
+            signal,
             body: JSON.stringify({
               message: commitMessageFor(item.path),
               content: encodeContentBase64(item.content),
@@ -262,20 +280,25 @@ export default function GithubExport({ files }: { files: WorkspaceFile[] }) {
           );
         }
       }
-      setProgress({ done: plan.length, total: plan.length });
-      setDone({
+      safeProgress({ done: plan.length, total: plan.length });
+      safeDone({
         owner: cleanOwner,
         repo: cleanRepo,
         failed,
         skipped,
         total: plan.length,
       });
-    } catch {
-      setError(
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return;
+      safeError(
         "Tidak bisa terhubung ke GitHub. Cek koneksi internet, lalu coba lagi.",
       );
     } finally {
-      setExporting(false);
+      // Token tidak boleh tertinggal di state setelah ekspor selesai
+      // maupun gagal, supaya tidak bisa dipakai ulang dari layar.
+      setToken("");
+      if (mountedRef.current) setExporting(false);
+      if (abortRef.current === controller) abortRef.current = null;
     }
   };
 
@@ -405,7 +428,7 @@ export default function GithubExport({ files }: { files: WorkspaceFile[] }) {
               className="mt-0.5 h-4 w-4 shrink-0 accent-[#0091ff]"
             />
             <span>
-              Buat repo baru kalau belum ada. Repo dibuat publik atas nama akun
+              Buat repo baru kalau belum ada. Repo dibuat privat atas nama akun
               pemilik token.
             </span>
           </label>
@@ -532,7 +555,7 @@ export default function GithubExport({ files }: { files: WorkspaceFile[] }) {
                     <button
                       type="button"
                       onClick={() =>
-                        void copyText(pagesUrl(done.owner, done.repo))
+                        void copyLink(pagesUrl(done.owner, done.repo))
                       }
                       className="min-h-9 shrink-0 rounded-lg border border-line bg-surface px-3 text-xs font-medium text-ink-soft"
                     >

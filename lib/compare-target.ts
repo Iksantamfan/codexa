@@ -1,4 +1,5 @@
 import type { LessonExample } from "./curriculum";
+import { escapeForStyleTag } from "./workspace";
 
 /**
  * Overlay Bandingkan Target: lapisan transparan berisi tampilan contoh
@@ -49,7 +50,7 @@ export function buildTargetSrcDoc(
   cssSampleBody: string,
 ): string {
   if (language === "css") {
-    return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33} ${code}</style></head><body>${cssSampleBody}</body></html>`;
+    return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33} ${escapeForStyleTag(code)}</style></head><body>${cssSampleBody}</body></html>`;
   }
   if (/<!doctype|<html/i.test(code)) return code;
   return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33}</style></head><body>${code}</body></html>`;

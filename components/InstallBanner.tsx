@@ -28,8 +28,13 @@ export default function InstallBanner() {
 
   async function handleInstall() {
     setInstalling(true);
-    await promptInstall();
-    setInstalling(false);
+    try {
+      await promptInstall();
+    } catch {
+      // Prompt ditolak atau gagal: tombol harus kembali bisa ditekan.
+    } finally {
+      setInstalling(false);
+    }
   }
 
   function handleDismiss() {

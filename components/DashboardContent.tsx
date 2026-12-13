@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { useProgress } from "@/components/ProgressProvider";
-import { Badge, Card, ProgressBar, ProgressRing, SectionTitle } from "@/components/ui";
+import { Badge, Card, DailyGoalButtons, Icon, ProgressBar, ProgressRing, SectionTitle } from "@/components/ui";
 import { Skeleton } from "@/components/Skeleton";
 import { SUPABASE_CONFIGURED } from "@/lib/supabase/client";
+import { localDateKey } from "@/lib/date";
+import { useClientDate } from "@/lib/useClientDate";
 import {
   levelFromXp,
   nextLesson,
@@ -14,7 +16,7 @@ import {
   pathPercent,
   xpIntoLevel,
 } from "@/lib/progress";
-import { evaluateDailyGoal, MAX_DAILY_GOAL, MIN_DAILY_GOAL } from "@/lib/daily-goal";
+import { evaluateDailyGoal } from "@/lib/daily-goal";
 import MiniJamCard from "@/components/MiniJamCard";
 import PlacementCard from "@/components/PlacementCard";
 import ReviewCard from "@/components/ReviewCard";
@@ -36,7 +38,7 @@ function last7Days(ref: Date): { key: string; label: string }[] {
     const d = new Date(ref);
     d.setDate(d.getDate() - i);
     days.push({
-      key: d.toISOString().slice(0, 10),
+      key: localDateKey(d),
       label: d.toLocaleDateString("id-ID", { weekday: "short" }),
     });
   }
@@ -50,7 +52,7 @@ function last5WeeksActivity(activity: string[], ref: Date): number[] {
     for (let d = 0; d < 7; d++) {
       const day = new Date(ref);
       day.setDate(day.getDate() - (w * 7 + d));
-      if (set.has(day.toISOString().slice(0, 10))) {
+      if (set.has(localDateKey(day))) {
         counts[4 - w] += 1;
       }
     }
@@ -113,32 +115,6 @@ function ChatIcon({ className }: { className?: string }) {
   );
 }
 
-function CodeIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={className ?? "h-5 w-5"} aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" d="m8 8-4 4 4 4M16 8l4 4-4 4M13 5l-2 14" />
-    </svg>
-  );
-}
-
-function FolderIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={className ?? "h-5 w-5"} aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-    </svg>
-  );
-}
-
-function BookIcon({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={className ?? "h-5 w-5"} aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
-      <path strokeLinecap="round" strokeLinejoin="round" d="M4 20.5V5.5M20 18v3H6.5" />
-      <path strokeLinecap="round" d="M9 8h6M9 11.5h6" />
-    </svg>
-  );
-}
-
 function StarterCodeWindow({ path }: { path: Path }) {
   return (
     <div
@@ -167,40 +143,57 @@ function StarterCodeWindow({ path }: { path: Path }) {
 export default function DashboardContent({ userName }: { userName: string }) {
   const { progress, loaded, setDailyGoal } = useProgress();
   // Tanggal dihitung setelah mount agar prerender statis tidak memakai waktu build.
-  const [now, setNow] = useState<Date | null>(null);
-  /* eslint-disable react-hooks/set-state-in-effect */
-  useEffect(() => {
-    setNow(new Date());
-  }, []);
-  /* eslint-enable react-hooks/set-state-in-effect */
+  const now = useClientDate();
 
   const next = nextLesson(progress);
   const nextDetail = next ? getLesson(next.pathId, next.lessonId) : null;
   const percent = overallPercent(progress);
   const done = progress.completed.length;
   const total = totalLessons();
-  const dailyEval = now ? evaluateDailyGoal(progress.daily, progress.goal, now) : null;
+  const dailyEval = useMemo(
+    () => (now ? evaluateDailyGoal(progress.daily, progress.goal, now) : null),
+    [now, progress.daily, progress.goal],
+  );
   const streak = dailyEval?.streak ?? 0;
-  const frozenSet = new Set(dailyEval?.frozenInStreak ?? []);
+  const frozenSet = useMemo(
+    () => new Set(dailyEval?.frozenInStreak ?? []),
+    [dailyEval],
+  );
   const todayPercent = dailyEval
     ? Math.min(100, Math.round((dailyEval.todayCount / dailyEval.todayGoal) * 100))
     : 0;
   const level = levelFromXp(progress.xp);
   const xpInLevel = xpIntoLevel(progress.xp);
-  const activitySet = new Set(progress.activity);
-  const days = now ? last7Days(now) : [];
+  const activitySet = useMemo(() => new Set(progress.activity), [progress.activity]);
+  const days = useMemo(() => (now ? last7Days(now) : []), [now]);
   const currentPath = nextDetail?.path ?? PATHS[0];
   const pathPct = pathPercent(progress, currentPath.id);
   const pathDone = pathCompletedCount(progress, currentPath.id);
-  const weeks = now ? last5WeeksActivity(progress.activity, now) : [0, 0, 0, 0, 0];
+  // Statistik per jalur dihitung sekali, dipakai hero dan daftar jalur.
+  const pathStats = useMemo(
+    () =>
+      PATHS.map((path) => ({
+        path,
+        pct: pathPercent(progress, path.id),
+        count: pathCompletedCount(progress, path.id),
+      })),
+    [progress],
+  );
+  const weeks = useMemo(
+    () => (now ? last5WeeksActivity(progress.activity, now) : [0, 0, 0, 0, 0]),
+    [now, progress.activity],
+  );
   const lessonIndex = nextDetail
     ? currentPath.lessons.findIndex((l) => l.id === nextDetail.lesson.id) + 1
     : 0;
   const firstProject = PROJECTS[0];
-  const lastActive =
-    progress.activity.length > 0
-      ? [...progress.activity].sort().pop() ?? null
-      : null;
+  const lastActive = useMemo(
+    () =>
+      progress.activity.length > 0
+        ? [...progress.activity].sort().pop() ?? null
+        : null,
+    [progress.activity],
+  );
   const lastActiveLabel = lastActive
     ? new Date(`${lastActive}T00:00:00`).toLocaleDateString("id-ID", {
         day: "numeric",
@@ -208,9 +201,13 @@ export default function DashboardContent({ userName }: { userName: string }) {
       })
     : null;
 
-  const chartPoints = weeks
-    .map((c, i) => `${10 + i * 45},${70 - (c / 7) * 56}`)
-    .join(" ");
+  const chartPoints = useMemo(
+    () =>
+      weeks
+        .map((c, i) => `${10 + i * 45},${70 - (c / 7) * 56}`)
+        .join(" "),
+    [weeks],
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -311,9 +308,7 @@ export default function DashboardContent({ userName }: { userName: string }) {
         <Card className="overflow-hidden">
           <ul className="divide-y divide-line">
             {loaded ? (
-              PATHS.map((path, i) => {
-              const pct = pathPercent(progress, path.id);
-              const count = pathCompletedCount(progress, path.id);
+              pathStats.map(({ path, pct, count }, i) => {
               const isCurrent = path.id === currentPath.id;
               const isDone = pct === 100;
               return (
@@ -482,8 +477,7 @@ export default function DashboardContent({ userName }: { userName: string }) {
                 </div>
                 <ul className="flex-1 space-y-2.5">
                   {loaded ? (
-                    PATHS.map((path) => {
-                    const pct = pathPercent(progress, path.id);
+                    pathStats.map(({ path, pct }) => {
                     return (
                       <li key={path.id} className="flex items-center gap-3 text-sm">
                         <span
@@ -629,23 +623,10 @@ export default function DashboardContent({ userName }: { userName: string }) {
                       : `Kurang ${dailyEval.todayGoal - dailyEval.todayCount} pelajaran lagi untuk mencapai target hari ini.`}
                 </p>
                 <div className="mt-4 flex flex-wrap items-center gap-2">
-                  <span className="text-sm text-muted">Target harian:</span>
-                  {[MIN_DAILY_GOAL, 2, MAX_DAILY_GOAL].map((n) => (
-                    <button
-                      key={n}
-                      type="button"
-                      onClick={() => setDailyGoal(n)}
-                      aria-pressed={dailyEval.todayGoal === n}
-                      className={`min-h-10 rounded-full px-3.5 text-sm font-semibold transition-colors ${
-                        dailyEval.todayGoal === n
-                          ? "bg-accent text-white"
-                          : "border border-line bg-surface text-ink hover:border-line-strong"
-                      }`}
-                    >
-                      {n}
-                    </button>
-                  ))}
-                  <span className="text-xs text-muted">pelajaran per hari</span>
+                  <DailyGoalButtons
+                    value={dailyEval.todayGoal}
+                    onChange={setDailyGoal}
+                  />
                 </div>
                 <div className="mt-4 flex items-start gap-2.5">
                   <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent-ink">
@@ -697,7 +678,7 @@ export default function DashboardContent({ userName }: { userName: string }) {
                 <li>
                   <Link href="/workspace" className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-surface-soft">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent-ink">
-                      <CodeIcon />
+                      <Icon name="code" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-ink">Workspace</span>
@@ -723,7 +704,7 @@ export default function DashboardContent({ userName }: { userName: string }) {
                 <li>
                   <Link href="/projects" className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-surface-soft">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent-ink">
-                      <FolderIcon />
+                      <Icon name="folder" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-ink">Projects</span>
@@ -736,7 +717,7 @@ export default function DashboardContent({ userName }: { userName: string }) {
                 <li>
                   <Link href="/kamus" className="flex items-center gap-3 px-5 py-3.5 transition-colors hover:bg-surface-soft">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-accent-soft text-accent-ink">
-                      <BookIcon />
+                      <Icon name="book" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-ink">Kamus Sintaks</span>

@@ -15,9 +15,18 @@ export type ChallengeLanguage = "html" | "css" | "javascript";
 
 export type ChallengeTest = {
   label: string;
-  kind: "code" | "text" | "js";
+  kind: "code" | "text" | "js" | "regex";
   /** Untuk kind "code" atau "text": potongan yang harus ada. */
   needle?: string;
+  /** Untuk kind "regex": pola yang harus cocok (case-insensitive). */
+  pattern?: string;
+  /**
+   * Untuk kind "regex": sumber yang dicocokkan, "code" (bawaan) atau
+   * "text" (teks hasil render). Dipakai supaya test tidak bisa lolos
+   * hanya karena potongan teksnya muncul di tempat yang salah, misal
+   * teks judul di dalam paragraf padahal yang diminta di h1.
+   */
+  source?: "code" | "text";
   /** Untuk kind "js": ekspresi yang dievaluasi setelah kode pengguna. */
   expr?: string;
   /** Untuk kind "js": nilai yang diharapkan (harus aman JSON). */
@@ -52,6 +61,43 @@ export const LEVEL_XP: Record<ChallengeLevel, number> = {
 
 export const LEVEL_ORDER: ChallengeLevel[] = ["pemula", "menengah", "lanjut"];
 
+/**
+ * Label dan chip bahasa pemrograman, dipakai bersama ChallengeRunner
+ * dan BugDetective yang sebelumnya masing-masing menduplikasi
+ * pasangan konstanta ini.
+ */
+export const CODE_LANGUAGE_LABEL: Record<ChallengeLanguage, string> = {
+  html: "HTML",
+  css: "CSS",
+  javascript: "JavaScript",
+};
+
+export const CODE_LANGUAGE_CHIP: Record<
+  ChallengeLanguage,
+  { background: string; color: string }
+> = {
+  html: { background: "#fff7ed", color: "#9a3412" },
+  css: { background: "#eff6ff", color: "#1d4ed8" },
+  javascript: { background: "#fefce8", color: "#854d0e" },
+};
+
+/**
+ * Dokumen preview sederhana untuk tantangan HTML/CSS, dipakai bersama
+ * ChallengeRunner dan BugDetective yang sebelumnya menduplikasi
+ * fungsi ini. CSS dibungkus contoh halaman kecil, HTML dibungkus
+ * dokumen lengkap kalau belum berupa dokumen.
+ */
+export function buildSimplePreviewDoc(
+  code: string,
+  language: string,
+): string {
+  if (language === "css") {
+    return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33} ${code}</style></head><body><h1>Judul contoh</h1><p>Ini paragraf contoh untuk melihat hasil CSS kamu.</p><a href="#">Contoh link</a></body></html>`;
+  }
+  if (/<!doctype|<html/i.test(code)) return code;
+  return `<!DOCTYPE html><html lang="id"><head><meta charset="utf-8"><style>body{font-family:system-ui,sans-serif;padding:16px;color:#221d33}</style></head><body>${code}</body></html>`;
+}
+
 export const CHALLENGES: Challenge[] = [
   {
     id: "salam-html",
@@ -65,7 +111,11 @@ export const CHALLENGES: Challenge[] = [
     starterCode: "<!-- Tulis judul h1 dan paragraf di sini -->\n",
     tests: [
       { label: "Ada elemen h1", kind: "code", needle: "<h1>" },
-      { label: 'Judul berisi "Halo, Codexa"', kind: "text", needle: "Halo, Codexa" },
+      {
+        label: 'Judul h1 berisi "Halo, Codexa"',
+        kind: "regex",
+        pattern: "<h1[^>]*>\\s*Halo,\\s*Codexa\\s*</h1>",
+      },
       { label: "Ada elemen paragraf", kind: "code", needle: "<p>" },
     ],
     explanation:
@@ -85,8 +135,17 @@ export const CHALLENGES: Challenge[] = [
     starterCode: "<!-- Tulis tautan dan gambar di sini -->\n",
     tests: [
       { label: "Ada tautan dengan href", kind: "code", needle: "<a href=" },
-      { label: 'Tautan berisi teks "Kunjungi Codexa"', kind: "text", needle: "Kunjungi Codexa" },
-      { label: 'Gambar punya alt "Kucing"', kind: "code", needle: "alt=\"Kucing\"" },
+      {
+        label: 'Tautan berisi teks "Kunjungi Codexa"',
+        kind: "regex",
+        pattern:
+          "<a[^>]*href=[\"']https://codexa-iksan-s-projects\\.vercel\\.app[\"'][^>]*>\\s*Kunjungi\\s+Codexa\\s*</a>",
+      },
+      {
+        label: 'Gambar punya alt "Kucing"',
+        kind: "regex",
+        pattern: "<img[^>]*alt=[\"']Kucing[\"']",
+      },
     ],
     explanation:
       "Atribut href menentukan tujuan tautan, sedangkan alt menjelaskan gambar untuk pembaca layar dan saat gambar gagal dimuat. Keduanya wajib diisi dengan nilai yang benar.",
@@ -146,7 +205,8 @@ export const CHALLENGES: Challenge[] = [
     tests: [
       { label: 'List memakai class "belanja"', kind: "code", needle: "class=\"belanja\"" },
       { label: 'Item berisi "Beras"', kind: "text", needle: "Beras" },
-      { label: 'Item berisi "Telur" dan "Minyak"', kind: "text", needle: "Minyak" },
+      { label: 'Item berisi "Telur"', kind: "text", needle: "Telur" },
+      { label: 'Item berisi "Minyak"', kind: "text", needle: "Minyak" },
     ],
     explanation:
       "ul adalah list tidak berurutan, tiap item dibungkus li. Class dipakai supaya list ini bisa ditata berbeda dari list lain lewat CSS.",
@@ -165,8 +225,16 @@ export const CHALLENGES: Challenge[] = [
     starterCode: "/* Tulis gaya tombol di sini */\n",
     tests: [
       { label: "Ada selector .tombol", kind: "code", needle: ".tombol" },
-      { label: "Ada selector :hover", kind: "code", needle: ":hover" },
-      { label: "Hover memakai #5b21b6", kind: "code", needle: "#5b21b6" },
+      {
+        label: "Ada selector .tombol:hover",
+        kind: "regex",
+        pattern: "\\.tombol\\s*:hover\\s*\\{",
+      },
+      {
+        label: "Hover memakai #5b21b6",
+        kind: "regex",
+        pattern: "\\.tombol\\s*:hover\\s*\\{[^}]*#5b21b6",
+      },
     ],
     explanation:
       ":hover adalah pseudo-class yang aktif saat kursor berada di atas elemen. Warna hover yang lebih gelap memberi umpan balik visual bahwa tombol bisa diklik.",

@@ -17,7 +17,15 @@ export default function TagPairBar({
   cursorPos: number;
   onJump: (pos: number) => void;
 }) {
-  const toClose = cursorPos <= pair.openTo;
+  // Kursor belum tentu di dalam pasangan: kalau kursor di dalam tag
+  // pembuka (atau sebelumnya), lompat ke penutup; kalau di dalam tag
+  // penutup (atau sesudahnya), lompat ke pembuka; kalau di antaranya,
+  // lompat ke ujung yang paling dekat.
+  const inOpen = cursorPos <= pair.openTo;
+  const inClose = cursorPos >= pair.closeFrom;
+  const distToOpen = Math.abs(cursorPos - pair.openFrom);
+  const distToClose = Math.abs(cursorPos - pair.closeFrom);
+  const toClose = inOpen || (!inClose && distToClose <= distToOpen);
   const targetPos = toClose ? pair.closeFrom : pair.openFrom;
   const targetLabel = toClose ? "penutup" : "pembuka";
   return (

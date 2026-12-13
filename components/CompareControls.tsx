@@ -53,7 +53,7 @@ export default function CompareControls({
           type="button"
           aria-label="Lapisan lebih transparan"
           onClick={() => onOpacityChange(Math.max(0, opacity - 10))}
-          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-lg font-bold text-ink transition-colors hover:border-line-strong active:bg-surface-soft"
+          className={arrow}
         >
           −
         </button>
@@ -71,7 +71,7 @@ export default function CompareControls({
           type="button"
           aria-label="Lapisan lebih jelas"
           onClick={() => onOpacityChange(Math.min(100, opacity + 10))}
-          className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-lg font-bold text-ink transition-colors hover:border-line-strong active:bg-surface-soft"
+          className={arrow}
         >
           +
         </button>
@@ -82,7 +82,7 @@ export default function CompareControls({
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <span className="text-xs font-medium text-muted">Geser lapisan</span>
         <span className="inline-grid shrink-0 grid-cols-3 gap-1" role="group" aria-label="Geser lapisan contoh">
-          <span />
+          <span aria-hidden="true" />
           <button
             type="button"
             aria-label="Geser lapisan ke atas"
@@ -91,7 +91,7 @@ export default function CompareControls({
           >
             ↑
           </button>
-          <span />
+          <span aria-hidden="true" />
           <button
             type="button"
             aria-label="Geser lapisan ke kiri"
@@ -116,7 +116,7 @@ export default function CompareControls({
           >
             →
           </button>
-          <span />
+          <span aria-hidden="true" />
           <button
             type="button"
             aria-label="Geser lapisan ke bawah"
@@ -125,7 +125,7 @@ export default function CompareControls({
           >
             ↓
           </button>
-          <span />
+          <span aria-hidden="true" />
         </span>
         <span className="font-mono text-xs text-muted">
           {offset.x},{offset.y}

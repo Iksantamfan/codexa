@@ -570,18 +570,32 @@ const VOICE_COMMANDS: VoiceCommand[] = [
  * Ubah hasil dengar menjadi kode. null kalau tidak ada perintah yang
  * cocok untuk bahasa yang sedang dipakai editor.
  */
+/**
+ * Cocokkan ucapan dengan perintah untuk bahasa aktif. Semua perintah
+ * yang cocok dikumpulkan, lalu yang paling spesifik yang menang:
+ * contoh ucapan terpanjang setelah kata kerja dibuang ("daftar
+ * bernomor" mengalahkan "daftar"). Hasil tidak lagi bergantung pada
+ * urutan perintah di dalam daftar.
+ */
 export function matchVoiceCommand(
   transcript: string,
   language: VoiceLanguage,
 ): VoiceCommandMatch | null {
   const text = normalizeTranscript(transcript);
   if (!text) return null;
+  let best: VoiceCommandMatch | null = null;
+  let bestScore = -1;
   for (const cmd of VOICE_COMMANDS) {
     if (!cmd.languages.includes(language)) continue;
     const found = cmd.match(text);
-    if (found) return found;
+    if (!found) continue;
+    const score = stripVerb(cmd.say.toLowerCase()).length;
+    if (score > bestScore) {
+      best = found;
+      bestScore = score;
+    }
   }
-  return null;
+  return best;
 }
 
 /** Daftar perintah yang bisa dipakai di bahasa editor ini. */

@@ -16,6 +16,8 @@
  *   lewat.
  */
 
+import { localDateKey, parseLocalDate } from "@/lib/date";
+
 export const DEFAULT_DAILY_GOAL = 1;
 export const MIN_DAILY_GOAL = 1;
 export const MAX_DAILY_GOAL = 3;
@@ -115,7 +117,7 @@ export function normalizeDailyCounts(raw: unknown): DailyCounts {
 }
 
 export function dayKey(date: Date): string {
-  return date.toISOString().slice(0, 10);
+  return localDateKey(date);
 }
 
 export function targetMetOn(
@@ -160,8 +162,13 @@ export function evaluateDailyGoal(
   const todayCount = daily[today] ?? 0;
   const todayMet = todayCount >= goal;
 
-  const allKeys = [...Object.keys(daily), ...prev.freezeUsed];
-  if (allKeys.length === 0) {
+  // Freeze yang sudah terpakai tidak ikut menentukan awal simulasi:
+  // earliest hanya dari hari yang benar-benar ada hitungan belajarnya.
+  // Sebelumnya freezeUsed ikut dihitung, jadi freeze untuk hari yang
+  // tidak relevan bisa menggeser awal simulasi dan hasilnya tidak
+  // idempotent.
+  const dailyKeys = Object.keys(daily);
+  if (dailyKeys.length === 0) {
     return {
       streak: 0,
       todayCount,
@@ -179,8 +186,8 @@ export function evaluateDailyGoal(
 
   // Mulai simulasi dari hari paling awal yang tercatat, dibatasi 10 tahun
   // ke belakang supaya tidak pernah jalan tanpa batas.
-  const earliest = allKeys.sort()[0];
-  const start = new Date(`${earliest}T00:00:00Z`);
+  const earliest = dailyKeys.sort()[0];
+  const start = parseLocalDate(earliest) ?? new Date(refDate);
   const floor = new Date(refDate);
   floor.setDate(floor.getDate() - 3660);
   if (start < floor) start.setTime(floor.getTime());
@@ -232,7 +239,7 @@ export function evaluateDailyGoal(
       frozenInStreak = [];
       runStarted = false;
     }
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    cursor.setDate(cursor.getDate() + 1);
   }
 
   const freezeUsed = Array.from(used).sort();

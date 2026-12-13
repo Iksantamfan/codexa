@@ -33,17 +33,31 @@ function ActionButton({ action }: { action: OneHandAction }) {
   }`;
   if (action.href) {
     return (
-      <Link href={action.href} className={className}>
+      <Link
+        href={action.href}
+        className={className}
+        aria-current={action.active ? "page" : undefined}
+      >
         {action.label}
       </Link>
     );
   }
   return (
-    <button type="button" onClick={action.onClick} className={className}>
+    <button
+      type="button"
+      onClick={action.onClick}
+      className={className}
+      // Hanya pengalih tampilan (Editor/Preview) yang berupa toggle.
+      aria-pressed={action.kind === "view" ? Boolean(action.active) : undefined}
+    >
       {action.label}
     </button>
   );
 }
+
+// Fallback stabil untuk useSyncExternalStore: array baru tiap
+// panggilan membuat React mengira snapshot berubah terus.
+const EMPTY_ACTIONS: OneHandAction[] = [];
 
 export default function OneHandBar() {
   const settings = useSyncExternalStore(
@@ -54,7 +68,7 @@ export default function OneHandBar() {
   const actions = useSyncExternalStore(
     subscribeOneHandActions,
     getOneHandActionsSnapshot,
-    () => [] as OneHandAction[],
+    () => EMPTY_ACTIONS,
   );
 
   // Hanya di HP, hanya saat mode aktif, dan hanya kalau ada aksi yang

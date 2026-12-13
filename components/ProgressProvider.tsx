@@ -46,6 +46,16 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   // dengan progres akun di perangkat yang sama. Mode lokal selalu
   // memakai kunci utama.
   const [store, setStore] = useState<"main" | "guest">("main");
+  // True sampai migrasi progres tamu awal selesai (atau dipastikan
+  // tidak ada migrasi). Selama ini, efek simpan lokal ditahan supaya
+  // progres tamu tidak tertimpa sebelum migrateGuest selesai.
+  const [guestMigrated, setGuestMigrated] = useState(false);
+  const progressRef = useRef(progress);
+  progressRef.current = progress;
+  // Target + freeze terakhir yang sudah dikirim ke akun. Di-reset
+  // saat merge remote, supaya goal dari server tidak dikirim balik
+  // sebagai perubahan lokal.
+  const savedGoalRef = useRef(progress.goal);
 
   // Muat progres lokal setelah mount, bukan saat render awal, supaya
   // HTML server dan hasil hydrate pertama tetap sama. `loaded` baru
@@ -62,14 +72,23 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     const syncFromRemote = () => {
       loadRemoteProgress().then((remote) => {
         if (!remote || cancelled) return;
-        setProgress((prev) => mergeProgressStates(prev, remote));
+        setProgress((prev) => {
+          const merged = mergeProgressStates(prev, remote);
+          savedGoalRef.current = merged.goal;
+          return merged;
+        });
       });
     };
     // Pindahkan progres tamu ke akun, lalu gabung ke state.
+    // Mengembalikan promise supaya pemanggil tahu kapan migrasi selesai.
     const migrateGuest = () => {
-      migrateGuestProgress().then((migrated) => {
+      return migrateGuestProgress().then((migrated) => {
         if (!migrated || cancelled) return;
-        setProgress((prev) => mergeProgressStates(prev, migrated));
+        setProgress((prev) => {
+          const merged = mergeProgressStates(prev, migrated);
+          savedGoalRef.current = merged.goal;
+          return merged;
+        });
       });
     };
 
@@ -78,13 +97,19 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
       .then(({ data }) => {
         if (cancelled) return;
         // Mode lokal: tidak ada akun, tetap di kunci utama.
-        if (!SUPABASE_CONFIGURED) return;
+        if (!SUPABASE_CONFIGURED) {
+          setGuestMigrated(true);
+          return;
+        }
         if (data.user) {
-          migrateGuest();
+          migrateGuest().finally(() => {
+            if (!cancelled) setGuestMigrated(true);
+          });
           syncFromRemote();
         } else {
           setStore("guest");
           setProgress(loadGuestProgress());
+          setGuestMigrated(true);
         }
       })
       .catch(() => {
@@ -96,17 +121,26 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
     // Saat masuk atau keluar, tarik ulang progres akun.
     const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (cancelled) return;
       if (event === "SIGNED_IN") {
         // Gabung dulu progres akun yang tersimpan di perangkat ini dengan
         // progres tamu, supaya tidak ada yang tertimpa saat ganti kunci.
-        setProgress((prev) => mergeProgressStates(loadProgress(), prev));
+        setProgress((prev) => {
+          const merged = mergeProgressStates(loadProgress(), prev);
+          savedGoalRef.current = merged.goal;
+          return merged;
+        });
         setStore("main");
-        migrateGuest();
+        setGuestMigrated(false);
+        migrateGuest().finally(() => {
+          if (!cancelled) setGuestMigrated(true);
+        });
         syncFromRemote();
       }
       if (event === "SIGNED_OUT") {
         setStore("guest");
         setProgress(loadGuestProgress());
+        setGuestMigrated(true);
       }
     });
     return () => {
@@ -116,16 +150,21 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  // Simpan ke kunci yang sedang aktif (utama atau tamu).
+  // Simpan ke kunci yang sedang aktif (utama atau tamu). Ditahan
+  // sampai migrasi tamu selesai, supaya progres tamu tidak tertimpa
+  // oleh state yang baru hydrate.
   useEffect(() => {
-    if (!loaded) return;
+    if (!loaded || !guestMigrated) return;
     if (store === "guest") saveGuestProgress(progress);
     else saveProgress(progress);
-  }, [progress, loaded, store]);
+  }, [progress, loaded, store, guestMigrated]);
 
-  // Evaluasi target harian + freeze tiap progres berubah: freeze yang
-  // terpakai dan freeze baru dari milestone disimpan ke state. Evaluasi
-  // bersifat idempotent, jadi tidak ada putaran simpan.
+  // Evaluasi target harian + freeze tiap hitungan harian atau state
+  // target berubah: freeze yang terpakai dan freeze baru dari milestone
+  // disimpan ke state. Efek ini bergantung pada daily/goal saja, bukan
+  // seluruh progress, supaya setProgress di dalamnya tidak memicu
+  // rantai re-render yang tidak perlu. Evaluasi bersifat idempotent,
+  // jadi putaran berhenti setelah goal stabil.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
     if (!loaded) return;
@@ -137,12 +176,11 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
         ? { ...prev, goal: r.goalState }
         : prev;
     });
-  }, [progress, loaded]);
+  }, [progress.daily, progress.goal, loaded]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   // Satu-satunya tempat state target + freeze dikirim ke akun: tiap kali
   // state itu berubah (ganti target, freeze terpakai, freeze baru).
-  const savedGoalRef = useRef(progress.goal);
   useEffect(() => {
     if (!loaded) return;
     if (!goalStateChanged(savedGoalRef.current, progress.goal)) return;
@@ -151,8 +189,9 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
   }, [progress.goal, loaded]);
 
   const toggleLesson = (pathId: string, lessonId: string) => {
-    const key = `${pathId}/${lessonId}`;
-    const done = !progress.completed.includes(key);
+    // Baca dari ref, bukan closure progress: toggleLesson bisa dipanggil
+    // dari callback yang dibuat sebelum render terakhir.
+    const done = !progressRef.current.completed.includes(`${pathId}/${lessonId}`);
     // Simpan ke akun di latar belakang, progres lokal tetap jalan.
     // Saat tamu, panggilan ini tidak melakukan apa-apa.
     saveLessonRemote(pathId, lessonId, done);

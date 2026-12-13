@@ -12,6 +12,11 @@ import {
  * Semua fungsi aman dipanggil saat belum masuk: hasilnya null/false dan
  * pemanggil memakai localStorage sebagai gantinya. Kegagalan jaringan
  * tidak pernah memblokir UI, progres lokal tetap jadi sumber kebenaran.
+ *
+ * Catatan penting: client Supabase tidak melempar (throw) saat query
+ * gagal, ia mengembalikan `{ error }`. Jadi setiap operasi di sini
+ * memeriksa `error` secara eksplisit dan mengembalikan boolean, bukan
+ * mengandalkan try/catch saja.
  */
 
 export type RemoteProgress = {
@@ -22,11 +27,23 @@ export type RemoteProgress = {
   /** Target harian + freeze, dari tabel profiles. Null bila baris
    * profil belum bisa dibaca. */
   goal: GoalState | null;
+  /** True hanya bila profil berhasil dibaca. False berarti goal di atas
+   * null karena gagal baca, bukan karena akun belum punya target: pemanggil
+   * tidak boleh memakai nilai default untuk menimpa target akun. */
+  goalLoaded: boolean;
 };
+
+/** Satu client browser dipakai ulang, bukan dibuat baru tiap panggilan. */
+let cachedClient: ReturnType<typeof createClient> | null = null;
+
+function getSupabase() {
+  if (!cachedClient) cachedClient = createClient();
+  return cachedClient;
+}
 
 async function getUserId(): Promise<string | null> {
   try {
-    const supabase = createClient();
+    const supabase = getSupabase();
     const { data } = await supabase.auth.getUser();
     return data.user ? data.user.id : null;
   } catch {
@@ -35,7 +52,7 @@ async function getUserId(): Promise<string | null> {
 }
 
 export async function loadRemoteProgress(): Promise<RemoteProgress | null> {
-  const supabase = createClient();
+  const supabase = getSupabase();
   const userId = await getUserId();
   if (!userId) return null;
   const [lp, ad, prof] = await Promise.all([
@@ -53,7 +70,13 @@ export async function loadRemoteProgress(): Promise<RemoteProgress | null> {
       .eq("id", userId)
       .maybeSingle(),
   ]);
+  // Progres dan hari aktif wajib terbaca; kalau salah satunya gagal,
+  // kembalikan null supaya pemanggil tidak menggabung data setengah.
   if (lp.error || ad.error) return null;
+  // Profil boleh gagal sendiri (misal kolom migrasi belum diterapkan):
+  // progres tetap dikembalikan, tapi goalLoaded false supaya pemanggil
+  // tahu goal null di sini bukan data akun yang sebenarnya.
+  const goalLoaded = !prof.error && Boolean(prof.data);
   const daily: DailyCounts = {};
   for (const row of ad.data ?? []) {
     const day = row.day as string;
@@ -67,7 +90,7 @@ export async function loadRemoteProgress(): Promise<RemoteProgress | null> {
     activity: (ad.data ?? []).map((r) => r.day as string),
     daily: normalizeDailyCounts(daily),
     goal:
-      prof.data && !prof.error
+      goalLoaded && prof.data
         ? normalizeGoalState({
             goal: prof.data.daily_goal,
             freezes: prof.data.streak_freezes,
@@ -75,18 +98,19 @@ export async function loadRemoteProgress(): Promise<RemoteProgress | null> {
             freezeMilestone: prof.data.freeze_milestone,
           })
         : null,
+    goalLoaded,
   };
 }
 
 /** Simpan target harian + freeze ke profil akun. Aman dipanggil saat
  * belum masuk atau saat kolom migrasi belum diterapkan: gagal diam-diam,
- * progres lokal tetap jalan. */
-export async function saveGoalRemote(goal: GoalState): Promise<void> {
-  const supabase = createClient();
+ * progres lokal tetap jalan. Mengembalikan true hanya bila tersimpan. */
+export async function saveGoalRemote(goal: GoalState): Promise<boolean> {
+  const supabase = getSupabase();
   const userId = await getUserId();
-  if (!userId) return;
+  if (!userId) return false;
   try {
-    await supabase
+    const { error } = await supabase
       .from("profiles")
       .update({
         daily_goal: goal.goal,
@@ -95,8 +119,10 @@ export async function saveGoalRemote(goal: GoalState): Promise<void> {
         freeze_milestone: goal.freezeMilestone,
       })
       .eq("id", userId);
+    return !error;
   } catch {
     // Gagal sinkron: progres lokal sudah tersimpan, coba lagi lain waktu.
+    return false;
   }
 }
 
@@ -104,52 +130,53 @@ export async function saveLessonRemote(
   pathId: string,
   lessonId: string,
   done: boolean,
-): Promise<void> {
-  const supabase = createClient();
+): Promise<boolean> {
+  const supabase = getSupabase();
   const userId = await getUserId();
-  if (!userId) return;
+  if (!userId) return false;
   try {
-    if (done) {
-      const { data } = await supabase
-        .from("lesson_progress")
-        .select("id")
-        .eq("user_id", userId)
-        .eq("path_id", pathId)
-        .eq("lesson_id", lessonId)
-        .limit(1);
-      if (!data || data.length === 0) {
-        await supabase
-          .from("lesson_progress")
-          .insert({ user_id: userId, path_id: pathId, lesson_id: lessonId });
-      }
-      const today = new Date().toISOString().slice(0, 10);
-      const { data: day } = await supabase
-        .from("activity_days")
-        .select("id, lessons_done")
-        .eq("user_id", userId)
-        .eq("day", today)
-        .limit(1);
-      if (!day || day.length === 0) {
-        await supabase
-          .from("activity_days")
-          .insert({ user_id: userId, day: today, lessons_done: 1 });
-      } else {
-        // Satu pelajaran lagi selesai hari ini, naikkan hitungannya.
-        await supabase
-          .from("activity_days")
-          .update({ lessons_done: ((day[0].lessons_done as number | null) ?? 0) + 1 })
-          .eq("id", day[0].id);
-      }
-    } else {
-      await supabase
+    if (!done) {
+      const { error } = await supabase
         .from("lesson_progress")
         .delete()
         .eq("user_id", userId)
         .eq("path_id", pathId)
         .eq("lesson_id", lessonId);
+      return !error;
     }
+
+    // Upsert atomik, bukan select lalu insert: dua tab/perangkat yang
+    // menyimpan pelajaran yang sama tidak bisa membuat baris ganda
+    // (unique user_id, path_id, lesson_id di schema).
+    const { error: lessonError } = await supabase
+      .from("lesson_progress")
+      .upsert(
+        { user_id: userId, path_id: pathId, lesson_id: lessonId },
+        { onConflict: "user_id,path_id,lesson_id" },
+      );
+    if (lessonError) return false;
+
+    // Hitungan harian naik atomik lewat RPC increment_activity_day
+    // (insert ... on conflict do update lessons_done + 1 di server).
+    // Kalau RPC belum diterapkan di Supabase, jatuh ke upsert biasa
+    // dengan lessons_done 1: tidak atomik penuh, tapi tidak pernah
+    // memakai pola baca-lalu-tulis yang kalah balapan.
+    const today = new Date().toISOString().slice(0, 10);
+    const { error: rpcError } = await supabase.rpc(
+      "increment_activity_day",
+      { p_day: today },
+    );
+    if (!rpcError) return true;
+    const { error: dayError } = await supabase
+      .from("activity_days")
+      .upsert(
+        { user_id: userId, day: today, lessons_done: 1 },
+        { onConflict: "user_id,day", ignoreDuplicates: true },
+      );
+    return !dayError;
   } catch {
     // Gagal sinkron: progres lokal sudah tersimpan, coba lagi lain waktu.
+    return false;
   }
 }
 
@@ -159,7 +186,7 @@ export async function saveQuizResultRemote(
   score: number,
   total: number,
 ): Promise<boolean> {
-  const supabase = createClient();
+  const supabase = getSupabase();
   const userId = await getUserId();
   if (!userId) return false;
   try {

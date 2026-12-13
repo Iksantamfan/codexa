@@ -112,6 +112,13 @@ export function companionPalette(baseHex: string): CompanionColor[] {
   const hsl = hexToHsl(baseHex);
   if (!hsl) return [];
   const { h, s, l } = hsl;
+  // Warna abu-abu (saturasi 0) tidak punya hue: komplementer dan
+  // serasi hasilnya sama persis dengan warna dasar. Jelaskan di
+  // deskripsi supaya pengguna tidak mengira paletnya rusak.
+  const greyNote =
+    s === 0
+      ? " Warna abu-abu tidak punya hue, jadi warnanya sama dengan warna dasar."
+      : "";
   return [
     {
       id: "terang",
@@ -129,19 +136,19 @@ export function companionPalette(baseHex: string): CompanionColor[] {
       id: "komplementer",
       name: "Komplementer",
       hex: hslToHex(h + 180, s, l),
-      description: "Warna berlawanan di roda warna, cocok untuk aksen.",
+      description: `Warna berlawanan di roda warna, cocok untuk aksen.${greyNote}`,
     },
     {
       id: "serasi-kiri",
       name: "Serasi kiri",
       hex: hslToHex(h - 30, s, l),
-      description: "Warna tetangga di roda warna, enak dipandang berdampingan.",
+      description: `Warna tetangga di roda warna, enak dipandang berdampingan.${greyNote}`,
     },
     {
       id: "serasi-kanan",
       name: "Serasi kanan",
       hex: hslToHex(h + 30, s, l),
-      description: "Warna tetangga di roda warna, enak dipandang berdampingan.",
+      description: `Warna tetangga di roda warna, enak dipandang berdampingan.${greyNote}`,
     },
   ];
 }

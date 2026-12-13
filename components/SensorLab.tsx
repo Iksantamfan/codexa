@@ -106,28 +106,29 @@ export default function SensorLab({
     }
     // iOS Safari: izin gerak harus diminta dari gestur pengguna.
     // Pemanggilan requestPermission ini masih di dalam handler klik.
+    // Izin gerak dan izin orientasi diminta terpisah: kalau salah
+    // satu ditolak, sensor yang satunya tetap dipasang.
+    let motionGranted = support.motion;
+    let orientationGranted = support.orientation;
     try {
       const motion = window.DeviceMotionEvent as unknown as {
         requestPermission?: () => Promise<string>;
       };
       if (typeof motion.requestPermission === "function") {
-        const result = await motion.requestPermission();
-        if (result !== "granted") {
-          setStatus("denied");
-          return;
-        }
+        motionGranted = (await motion.requestPermission()) === "granted";
       }
       const orientation = window.DeviceOrientationEvent as unknown as {
         requestPermission?: () => Promise<string>;
       };
       if (typeof orientation.requestPermission === "function") {
-        const result = await orientation.requestPermission();
-        if (result !== "granted") {
-          setStatus("denied");
-          return;
-        }
+        orientationGranted =
+          (await orientation.requestPermission()) === "granted";
       }
     } catch {
+      setStatus("denied");
+      return;
+    }
+    if (!motionGranted && !orientationGranted) {
       setStatus("denied");
       return;
     }
@@ -167,8 +168,14 @@ export default function SensorLab({
       motion: motionHandler,
       orientation: orientationHandler,
     };
-    window.addEventListener("devicemotion", motionHandler);
-    window.addEventListener("deviceorientation", orientationHandler);
+    // Pasang hanya listener yang izinnya ada: gerak diizinkan tapi
+    // orientasi ditolak tetap bisa goyang, begitu pula sebaliknya.
+    if (motionGranted) {
+      window.addEventListener("devicemotion", motionHandler);
+    }
+    if (orientationGranted) {
+      window.addEventListener("deviceorientation", orientationHandler);
+    }
     activeRef.current = true;
     setStatus("active");
   };

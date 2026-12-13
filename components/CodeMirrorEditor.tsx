@@ -295,19 +295,30 @@ export default function CodeMirrorEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restoreNonce]);
 
-  // Ganti bahasa saat file aktif berganti bahasa.
+  // Ganti bahasa saat file aktif berganti bahasa. Hanya modul bahasa
+  // yang dipakai yang diimpor (dulu ketiga modul diimpor sekaligus),
+  // dan hasil impor yang kedaluwarsa dibuang supaya tidak menimpa
+  // bahasa file yang sudah berganti lagi.
   useEffect(() => {
     const view = viewRef.current;
     const compartment = langCompartmentRef.current;
     if (!view || !compartment || !readyRef.current) return;
-    void import("@codemirror/lang-html").then(async ({ html }) => {
-      const { css } = await import("@codemirror/lang-css");
-      const { javascript } = await import("@codemirror/lang-javascript");
-      if (!viewRef.current) return;
+    let cancelled = false;
+    const lang = language;
+    void (async () => {
       const ext =
-        language === "html" ? html() : language === "css" ? css() : javascript();
+        lang === "html"
+          ? (await import("@codemirror/lang-html")).html()
+          : lang === "css"
+            ? (await import("@codemirror/lang-css")).css()
+            : (await import("@codemirror/lang-javascript")).javascript();
+      if (cancelled || !viewRef.current || languageRef.current !== lang)
+        return;
       viewRef.current.dispatch({ effects: compartment.reconfigure(ext) });
-    });
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [language, fileId]);
 
   // Toolbar simbol: sisip di posisi kursor lewat dispatch CodeMirror.

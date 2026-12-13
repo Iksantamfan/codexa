@@ -29,7 +29,18 @@ export default function PlacementCard() {
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
 
-  if (!mounted) return null;
+  // Sebelum mount, tampilkan rangka kartu dengan tinggi yang sama
+  // supaya konten tidak menggeser halaman saat hasil dimuat (CLS).
+  if (!mounted) {
+    return (
+      <Card className="p-5" aria-busy="true">
+        <div className="h-5 w-32 animate-pulse rounded bg-surface-soft" />
+        <div className="mt-2 h-4 w-full animate-pulse rounded bg-surface-soft" />
+        <div className="mt-1 h-4 w-2/3 animate-pulse rounded bg-surface-soft" />
+        <div className="mt-4 h-11 w-40 animate-pulse rounded-lg bg-surface-soft" />
+      </Card>
+    );
+  }
 
   if (!result) {
     return (

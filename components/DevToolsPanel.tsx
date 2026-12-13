@@ -80,7 +80,7 @@ export default function DevToolsPanel({
   );
   const total = useMemo(() => countNodes(nodes), [nodes]);
   const depth = useMemo(() => treeDepth(nodes), [nodes]);
-  const shownValues = [...values].reverse();
+  const shownValues = useMemo(() => [...values].reverse(), [values]);
 
   return (
     <div className="overflow-hidden rounded-card border border-line bg-surface-soft">
@@ -99,7 +99,9 @@ export default function DevToolsPanel({
             key={t.id}
             type="button"
             role="tab"
+            id={`devtools-tab-${t.id}`}
             aria-selected={tab === t.id}
+            aria-controls={`devtools-panel-${t.id}`}
             onClick={() => setTab(t.id)}
             className={`min-h-11 flex-1 rounded-lg text-xs font-semibold ${
               tab === t.id
@@ -112,7 +114,12 @@ export default function DevToolsPanel({
         ))}
       </div>
 
-      <div className="p-3">
+      <div
+        className="p-3"
+        role="tabpanel"
+        id={`devtools-panel-${tab}`}
+        aria-labelledby={`devtools-tab-${tab}`}
+      >
         {tab === "visual" ? (
           <div>
             <p className="text-xs leading-relaxed text-muted">
@@ -160,6 +167,8 @@ export default function DevToolsPanel({
                     }}
                     placeholder="contoh: nama atau harga * 2"
                     autoCapitalize="off"
+                    autoComplete="off"
+                    enterKeyHint="go"
                     autoCorrect="off"
                     spellCheck={false}
                     className="min-w-0 flex-1 rounded-lg border border-line-strong bg-surface px-3 py-2 font-mono text-sm outline-none focus:border-accent"
@@ -200,7 +209,10 @@ export default function DevToolsPanel({
               <ul className="mt-1.5 space-y-2">
                 {shownValues.map((v, idx) => (
                   <ValueRow
-                    key={`${shownValues.length - idx}-${v.kind}-${v.text.slice(0, 24)}`}
+                    // Indeks asli di `values` (bukan posisi di daftar
+                    // terbalik): stabil saat nilai baru masuk, jadi
+                    // baris lama tidak remount.
+                    key={values.length - 1 - idx}
                     value={v}
                   />
                 ))}

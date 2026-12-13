@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useTimedNotice } from "@/lib/useTimedNotice";
 import {
   CATEGORY_LABEL,
   MAX_NAME_LENGTH,
@@ -71,8 +72,7 @@ export default function SnippetVault({
   const [renameValue, setRenameValue] = useState("");
   const [renameError, setRenameError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
-  const noticeTimerRef = useRef<number | null>(null);
+  const { notice, showNotice } = useTimedNotice();
 
   const dark = variant === "dark";
   const s = {
@@ -100,22 +100,6 @@ export default function SnippetVault({
     danger: dark ? "text-red-300" : "text-danger",
   };
 
-  const showNotice = (text: string) => {
-    setNotice(text);
-    if (noticeTimerRef.current !== null) {
-      window.clearTimeout(noticeTimerRef.current);
-    }
-    noticeTimerRef.current = window.setTimeout(() => setNotice(null), 3000);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (noticeTimerRef.current !== null) {
-        window.clearTimeout(noticeTimerRef.current);
-      }
-    };
-  }, []);
-
   // Muat snippet: lokal dulu, lalu gabung dengan remote kalau masuk.
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
@@ -127,17 +111,24 @@ export default function SnippetVault({
       userIdRef.current = uid;
       setUserId(uid);
       if (!uid) return;
-      void loadRemoteSnippets(uid).then((remote) => {
+      void loadRemoteSnippets(uid).then(async (remote) => {
         if (cancelled || remote === null) return;
         const merged = mergeSnippets(local, remote);
         saveSnippets(merged);
         setSnippets(merged);
         // Dorong snippet lokal yang belum ada di remote.
         const remoteIds = new Set(remote.map((r) => r.id));
+        let pushFailed = false;
         for (const item of merged) {
           if (!remoteIds.has(item.id)) {
-            void upsertRemoteSnippet(uid, item);
+            const ok = await upsertRemoteSnippet(uid, item);
+            if (!ok) pushFailed = true;
           }
+        }
+        if (pushFailed && !cancelled) {
+          showNotice(
+            "Sebagian snippet belum tersinkron ke akun, tersimpan di perangkat ini dulu.",
+          );
         }
       });
     });
@@ -179,9 +170,18 @@ export default function SnippetVault({
     }
     persistLocal(res.list);
     const uid = userIdRef.current;
-    if (uid) void upsertRemoteSnippet(uid, res.snippet);
+    if (uid) {
+      void upsertRemoteSnippet(uid, res.snippet).then((ok) => {
+        showNotice(
+          ok
+            ? `Snippet "${res.snippet.name}" tersimpan.`
+            : `Snippet "${res.snippet.name}" tersimpan di perangkat ini saja, sinkron ke akun gagal.`,
+        );
+      });
+    } else {
+      showNotice(`Snippet "${res.snippet.name}" tersimpan.`);
+    }
     setSaveOpen(false);
-    showNotice(`Snippet "${res.snippet.name}" tersimpan.`);
   };
 
   const submitRename = (id: string) => {
@@ -193,10 +193,19 @@ export default function SnippetVault({
     persistLocal(res.list);
     const uid = userIdRef.current;
     const changed = res.list.find((x) => x.id === id);
-    if (uid && changed) void upsertRemoteSnippet(uid, changed);
+    if (uid && changed) {
+      void upsertRemoteSnippet(uid, changed).then((ok) => {
+        showNotice(
+          ok
+            ? "Nama snippet diubah."
+            : "Nama diubah di perangkat ini saja, sinkron ke akun gagal.",
+        );
+      });
+    } else {
+      showNotice("Nama snippet diubah.");
+    }
     setRenamingId(null);
     setRenameError(null);
-    showNotice("Nama snippet diubah.");
   };
 
   const confirmDelete = (id: string) => {

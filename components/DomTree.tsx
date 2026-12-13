@@ -1,7 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { DomNode } from "@/lib/dom-visualizer";
+
+/** Batas indentasi pohon supaya simpul dalam tidak terdorong keluar layar. */
+const MAX_DEPTH_INDENT = 8;
 
 /**
  * Pohon DOM yang bisa dibuka-tutup. Ketuk satu baris untuk memilih
@@ -21,6 +24,12 @@ function NodeRow({
   onSelect: (node: DomNode) => void;
 }) {
   const [open, setOpen] = useState(depth < 2);
+  // Kalau simpulnya berganti (kode diedit, key berubah), keadaan
+  // buka/tutup ikut di-reset supaya tidak menunjuk simpul lama.
+  useEffect(() => {
+    setOpen(depth < 2);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [node.key]);
   const selected = selectedKey === node.key;
   const hasChildren = node.children.length > 0;
   return (
@@ -29,7 +38,7 @@ function NodeRow({
         className={`flex items-center gap-1 rounded-lg ${
           selected ? "bg-accent-soft" : ""
         }`}
-        style={{ paddingLeft: depth * 14 }}
+        style={{ paddingLeft: Math.min(depth, MAX_DEPTH_INDENT) * 14 }}
       >
         {hasChildren ? (
           <button

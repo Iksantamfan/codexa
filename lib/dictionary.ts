@@ -6,13 +6,12 @@
  * kamus boleh dibuka tanpa login.
  */
 
+import { CODE_LANGUAGE_LABEL } from "./challenges";
+
 export type DictionaryCategory = "html" | "css" | "javascript";
 
-export const CATEGORY_LABELS: Record<DictionaryCategory, string> = {
-  html: "HTML",
-  css: "CSS",
-  javascript: "JavaScript",
-};
+export const CATEGORY_LABELS: Record<DictionaryCategory, string> =
+  CODE_LANGUAGE_LABEL;
 
 export const CATEGORY_ORDER: DictionaryCategory[] = [
   "html",

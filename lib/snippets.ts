@@ -1,3 +1,5 @@
+import { CODE_LANGUAGE_LABEL } from "./challenges";
+
 /**
  * Brankas Snippet Pribadi (round-3 no 5).
  * Potongan kode berguna yang disimpan pengguna, lalu bisa disisipkan
@@ -32,11 +34,8 @@ export const MAX_CODE_LENGTH = 10000;
 export const MAX_NAME_LENGTH = 60;
 export const MAX_NOTE_LENGTH = 200;
 
-export const CATEGORY_LABEL: Record<SnippetCategory, string> = {
-  html: "HTML",
-  css: "CSS",
-  javascript: "JavaScript",
-};
+export const CATEGORY_LABEL: Record<SnippetCategory, string> =
+  CODE_LANGUAGE_LABEL;
 
 export function isSnippetCategory(value: unknown): value is SnippetCategory {
   return value === "html" || value === "css" || value === "javascript";
@@ -50,11 +49,32 @@ export function newSnippetId(): string {
   }
 }
 
+/** Id snippet yang sah: UUID (crypto.randomUUID) atau id darurat lama "snippet-<waktu>-<acak>". */
+export function isValidSnippetId(id: unknown): id is string {
+  if (typeof id !== "string" || id.length === 0) return false;
+  return (
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id) ||
+    /^snippet-\d+-\d+$/.test(id)
+  );
+}
+
+/**
+ * Bentuk kanonis nama untuk perbandingan duplikat: huruf kecil,
+ * spasi tunggal, dan angka di akhir tanpa nol di depan, supaya
+ * "Snippet 01" tertangkap sebagai duplikat "Snippet 1".
+ */
+export function canonicalSnippetName(name: string): string {
+  const clean = name.trim().toLowerCase().replace(/\s+/g, " ");
+  return clean.replace(/(\d+)$/, (_, digits: string) =>
+    String(parseInt(digits, 10)),
+  );
+}
+
 /** Nama default: "Snippet 1", "Snippet 2", dan seterusnya. */
 export function suggestName(list: Snippet[]): string {
-  const taken = new Set(list.map((s) => s.name.toLowerCase()));
+  const taken = new Set(list.map((s) => canonicalSnippetName(s.name)));
   let n = list.length + 1;
-  while (taken.has(`snippet ${n}`.toLowerCase())) n++;
+  while (taken.has(canonicalSnippetName(`Snippet ${n}`))) n++;
   return `Snippet ${n}`;
 }
 
@@ -63,9 +83,10 @@ function nameTaken(
   name: string,
   ignoreId?: string,
 ): boolean {
-  const needle = name.trim().toLowerCase();
+  const needle = canonicalSnippetName(name);
   return list.some(
-    (s) => s.id !== ignoreId && s.name.trim().toLowerCase() === needle,
+    (s) =>
+      s.id !== ignoreId && canonicalSnippetName(s.name) === needle,
   );
 }
 
@@ -181,7 +202,10 @@ export function mergeSnippets(local: Snippet[], remote: Snippet[]): Snippet[] {
   for (const s of local) byId.set(s.id, s);
   for (const s of remote) {
     const existing = byId.get(s.id);
-    if (!existing || s.updatedAt >= existing.updatedAt) {
+    // Remote menang hanya kalau benar-benar lebih baru; kalau
+    // waktunya sama, versi lokal dipertahankan supaya merge tidak
+    // menimpa snippet lokal yang sama barunya.
+    if (!existing || s.updatedAt > existing.updatedAt) {
       byId.set(s.id, s);
     }
   }
@@ -192,7 +216,7 @@ export function mergeSnippets(local: Snippet[], remote: Snippet[]): Snippet[] {
 export function normalizeSnippet(raw: unknown): Snippet | null {
   if (typeof raw !== "object" || raw === null) return null;
   const r = raw as Record<string, unknown>;
-  if (typeof r.id !== "string" || r.id.length === 0) return null;
+  if (!isValidSnippetId(r.id)) return null;
   if (typeof r.name !== "string" || r.name.trim().length === 0) return null;
   if (!isSnippetCategory(r.category)) return null;
   if (typeof r.code !== "string" || r.code.trim().length === 0) return null;

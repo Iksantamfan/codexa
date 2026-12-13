@@ -68,6 +68,9 @@ export default function WorkspaceTerminal({
     let fitAddon: import("@xterm/addon-fit").FitAddon | null = null;
     let observer: ResizeObserver | null = null;
     let currentWorker: Worker | null = null;
+    let currentBlobUrl: string | null = null;
+    // Dipanggil Ctrl+C untuk menghentikan worker yang sedang jalan.
+    let terminateCurrent: (() => void) | null = null;
 
     const input = { value: "" };
     const history: string[] = [];
@@ -88,29 +91,52 @@ export default function WorkspaceTerminal({
       }
       writeLine(`Menjalankan ${label} di Web Worker...`);
       let worker: Worker;
+      let blobUrl: string;
       try {
         const blob = new Blob([WORKER_CODE], { type: "text/javascript" });
-        worker = new Worker(URL.createObjectURL(blob));
+        blobUrl = URL.createObjectURL(blob);
+        worker = new Worker(blobUrl);
       } catch {
         writeLine("Error: Web Worker tidak tersedia di browser ini.");
         showPrompt();
         return;
       }
       currentWorker = worker;
+      currentBlobUrl = blobUrl;
       let hadError = false;
+      // Satu worker, satu hasil: setelah selesai (done/error/timeout)
+      // pesan susulan diabaikan supaya onRunSuccess tidak terpanggil
+      // ganda dan currentWorker tidak menunjuk worker lama.
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        window.clearTimeout(timer);
+        worker.terminate();
+        URL.revokeObjectURL(blobUrl);
+        if (currentBlobUrl === blobUrl) currentBlobUrl = null;
+        if (currentWorker === worker) currentWorker = null;
+      };
       const timer = window.setTimeout(() => {
         hadError = true;
-        worker.terminate();
-        currentWorker = null;
+        finish();
+        terminateCurrent = null;
         writeLine("Waktu habis (5 detik), eksekusi dihentikan.");
         showPrompt();
       }, RUN_TIMEOUT_MS);
+      terminateCurrent = () => {
+        if (finished) return;
+        hadError = true;
+        finish();
+        writeLine("Eksekusi dihentikan (Ctrl+C).");
+        showPrompt();
+      };
       worker.onmessage = (e: MessageEvent) => {
+        if (finished) return;
         const data = e.data as { type: string; text?: string };
         if (data.type === "done") {
-          window.clearTimeout(timer);
-          worker.terminate();
-          currentWorker = null;
+          finish();
+          terminateCurrent = null;
           if (!hadError) onRunSuccessRef.current?.(label, code);
           showPrompt();
           return;
@@ -123,10 +149,10 @@ export default function WorkspaceTerminal({
         );
       };
       worker.onerror = () => {
+        if (finished) return;
         hadError = true;
-        window.clearTimeout(timer);
-        worker.terminate();
-        currentWorker = null;
+        finish();
+        terminateCurrent = null;
         writeLine("Error: gagal menjalankan kode.");
         showPrompt();
       };
@@ -259,7 +285,47 @@ export default function WorkspaceTerminal({
 
       term.onData((data: string) => {
         if (!term) return;
-        if (data === "\r") {
+        // onData bisa datang sebagai satu karakter, urutan escape
+        // (panah atas/bawah), atau tempelan multi-karakter (paste).
+        // Urutan escape ditangani utuh dulu, sisanya diproses per
+        // karakter supaya paste tidak masuk sebagai satu gumpalan.
+        if (data === "\x1b[A" || data === "\x1b[B") {
+          if (data === "\x1b[A") {
+            if (history.length > 0) {
+              historyIndex = Math.min(historyIndex + 1, history.length - 1);
+              const value = history[historyIndex];
+              term.write("\r\x1b[K" + PROMPT + value);
+              input.value = value;
+            }
+          } else {
+            if (historyIndex > 0) {
+              historyIndex -= 1;
+              const value = history[historyIndex];
+              term.write("\r\x1b[K" + PROMPT + value);
+              input.value = value;
+            } else if (historyIndex === 0) {
+              historyIndex = -1;
+              input.value = "";
+              term.write("\r\x1b[K" + PROMPT);
+            }
+          }
+          return;
+        }
+        let prevCR = false;
+        for (const ch of data) {
+          // Paste "baris\r\n": \n setelah \r bukan Enter kedua.
+          if (ch === "\n" && prevCR) {
+            prevCR = false;
+            continue;
+          }
+          prevCR = ch === "\r";
+          handleChar(ch);
+        }
+      });
+
+      function handleChar(data: string) {
+        if (!term) return;
+        if (data === "\r" || data === "\n") {
           term.write("\r\n");
           const line = input.value;
           input.value = "";
@@ -274,6 +340,14 @@ export default function WorkspaceTerminal({
           return;
         }
         if (data === "\x03") {
+          // Ctrl+C: hentikan worker yang sedang jalan (timer ikut
+          // dibersihkan lewat flag finished), lalu prompt baru.
+          if (terminateCurrent) {
+            terminateCurrent();
+            terminateCurrent = null;
+            input.value = "";
+            return;
+          }
           input.value = "";
           term.write("^C\r\n");
           showPrompt();
@@ -284,33 +358,11 @@ export default function WorkspaceTerminal({
           showPrompt();
           return;
         }
-        if (data === "\x1b[A") {
-          if (history.length > 0) {
-            historyIndex = Math.min(historyIndex + 1, history.length - 1);
-            const value = history[historyIndex];
-            term.write("\r\x1b[K" + PROMPT + value);
-            input.value = value;
-          }
-          return;
-        }
-        if (data === "\x1b[B") {
-          if (historyIndex > 0) {
-            historyIndex -= 1;
-            const value = history[historyIndex];
-            term.write("\r\x1b[K" + PROMPT + value);
-            input.value = value;
-          } else if (historyIndex === 0) {
-            historyIndex = -1;
-            input.value = "";
-            term.write("\r\x1b[K" + PROMPT);
-          }
-          return;
-        }
         if (data >= " " && data !== "\x1b") {
           input.value += data;
           term.write(data);
         }
-      });
+      }
     }
 
     setup();
@@ -318,6 +370,9 @@ export default function WorkspaceTerminal({
       cancelled = true;
       observer?.disconnect();
       currentWorker?.terminate();
+      if (currentBlobUrl) URL.revokeObjectURL(currentBlobUrl);
+      currentBlobUrl = null;
+      currentWorker = null;
       term?.dispose();
       term = null;
     };

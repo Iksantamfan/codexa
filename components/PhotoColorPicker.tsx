@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
+import { copyText } from "@/lib/clipboard";
+import { useTimedNotice } from "@/lib/useTimedNotice";
 import {
   companionPalette,
   insertTextForColor,
@@ -26,6 +28,9 @@ type Picked = {
   fy: number;
 };
 
+/** Batas ukuran foto: di atas ini FileReader + data URL bisa membekukan tab HP. */
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
 export default function PhotoColorPicker({
   onInsert,
   variant = "light",
@@ -39,9 +44,8 @@ export default function PhotoColorPicker({
   const [hasPhoto, setHasPhoto] = useState(false);
   const [picked, setPicked] = useState<Picked | null>(null);
   const [palette, setPalette] = useState<CompanionColor[]>([]);
-  const [notice, setNotice] = useState<string | null>(null);
+  const { notice, showNotice } = useTimedNotice();
   const [loading, setLoading] = useState(false);
-  const noticeTimerRef = useRef<number | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
@@ -67,26 +71,18 @@ export default function PhotoColorPicker({
     cardMuted: dark ? "text-white/60" : "text-muted",
   };
 
-  const showNotice = (text: string) => {
-    setNotice(text);
-    if (noticeTimerRef.current !== null) {
-      window.clearTimeout(noticeTimerRef.current);
-    }
-    noticeTimerRef.current = window.setTimeout(() => setNotice(null), 3000);
-  };
-
-  useEffect(() => {
-    return () => {
-      if (noticeTimerRef.current !== null) {
-        window.clearTimeout(noticeTimerRef.current);
-      }
-    };
-  }, []);
-
   const handleFile = (file: File | undefined | null) => {
     if (!file) return;
     if (!file.type.startsWith("image/")) {
       showNotice("File itu bukan gambar, pilih foto ya.");
+      return;
+    }
+    // Foto besar dibaca jadi data URL utuh di memori; di atas 5 MB
+    // bisa membekukan tab HP, jadi ditolak sebelum dibaca.
+    if (file.size > MAX_PHOTO_BYTES) {
+      showNotice(
+        "Foto itu lebih dari 5 MB, pilih foto yang lebih kecil ya.",
+      );
       return;
     }
     setLoading(true);
@@ -159,26 +155,10 @@ export default function PhotoColorPicker({
   };
 
   const handleCopy = async (hex: string) => {
-    try {
-      await navigator.clipboard.writeText(hex);
-      showNotice(`Warna ${hex} disalin.`);
-      return;
-    } catch {
-      // Fallback untuk browser tanpa akses clipboard.
-    }
-    try {
-      const ta = document.createElement("textarea");
-      ta.value = hex;
-      ta.style.position = "fixed";
-      ta.style.opacity = "0";
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand("copy");
-      document.body.removeChild(ta);
-      showNotice(`Warna ${hex} disalin.`);
-    } catch {
-      showNotice("Warna tidak bisa disalin, salin manual ya.");
-    }
+    const ok = await copyText(hex);
+    showNotice(
+      ok ? `Warna ${hex} disalin.` : "Warna tidak bisa disalin, salin manual ya.",
+    );
   };
 
   const handleReset = () => {

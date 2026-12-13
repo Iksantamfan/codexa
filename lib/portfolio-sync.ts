@@ -56,7 +56,10 @@ export async function loadOwnPortfolio(
       )
       .eq("user_id", userId)
       .maybeSingle();
-    if (error || !data) return null;
+    if (error || !data) {
+      if (error) console.warn("[portfolio] gagal memuat portofolio:", error);
+      return null;
+    }
     return rowToData(data as PortfolioRow);
   } catch {
     return null;
@@ -104,14 +107,17 @@ export async function upsertPortfolio(
       { onConflict: "user_id" },
     );
     if (error) {
-      // Pelanggaran unique slug: dipakai pengguna lain.
-      if (error.message.includes("portfolios_slug_key")) {
+      // Pelanggaran unique slug: dipakai pengguna lain. Cek kode
+      // Postgres 23505, bukan nama constraint di pesan error yang
+      // bisa berubah kalau constraint diganti nama.
+      if (error.code === "23505") {
         return {
           ok: false,
           message:
             "Nama tautan itu sudah dipakai orang lain, coba nama lain.",
         };
       }
+      console.warn("[portfolio] gagal menerbitkan portofolio:", error);
       return {
         ok: false,
         message: "Portofolio gagal diterbitkan, coba lagi sebentar lagi.",
@@ -135,6 +141,7 @@ export async function unpublishPortfolio(
       .from("portfolios")
       .update({ published: false, updated_at: new Date().toISOString() })
       .eq("user_id", userId);
+    if (error) console.warn("[portfolio] gagal menyembunyikan portofolio:", error);
     return !error;
   } catch {
     return false;

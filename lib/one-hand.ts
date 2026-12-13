@@ -66,19 +66,19 @@ export function saveOneHandSettings(next: OneHandSettings): void {
   notifySettings();
 }
 
-// Snapshot stabil untuk useSyncExternalStore: objek yang sama sampai
-// ada perubahan. Nilai server selalu default (mode mati). Di client,
-// pembacaan pertama memuat nilai tersimpan dari localStorage.
+// Snapshot untuk useSyncExternalStore: objek yang sama sampai ada
+// perubahan. Nilai server selalu default (mode mati). Pemuatan dari
+// localStorage HANYA lewat initOneHandSettings() / save, bukan di
+// dalam getSnapshot: getSnapshot tidak boleh bermutasi, karena React
+// bisa memanggilnya kapan saja dan membandingkan hasilnya.
 export function getOneHandSettingsSnapshot(): OneHandSettings {
-  if (typeof window === "undefined") return ONE_HAND_DEFAULT;
-  if (!settingsLoaded) {
-    settingsLoaded = true;
-    cachedSettings = loadOneHandSettings();
-  }
   return cachedSettings;
 }
 
 export function subscribeOneHandSettings(fn: () => void): () => void {
+  // Pemuatan pertama dilakukan di sini (saat komponen mount di
+  // client), bukan di getSnapshot, supaya getSnapshot tetap murni.
+  initOneHandSettings();
   settingsListeners.add(fn);
   return () => {
     settingsListeners.delete(fn);
@@ -137,6 +137,23 @@ export function registerOneHandActions(
 export function unregisterOneHandActions(groupId: string): void {
   if (!actionGroups.has(groupId)) return;
   actionGroups.delete(groupId);
+  cachedActions = [...actionGroups.values()].flat();
+  notifyActions();
+}
+
+/**
+ * Perbarui penanda `active` satu grup tanpa mendaftar ulang seluruh
+ * aksi (misalnya tab Editor/Preview yang sedang tampil). onClick
+ * tidak disentuh, jadi pendaftaran cukup sekali saat mount.
+ */
+export function setOneHandGroupActive(
+  groupId: string,
+  activeId: string | null,
+): void {
+  const group = actionGroups.get(groupId);
+  if (!group) return;
+  const next = group.map((a) => ({ ...a, active: a.id === activeId }));
+  actionGroups.set(groupId, next);
   cachedActions = [...actionGroups.values()].flat();
   notifyActions();
 }
