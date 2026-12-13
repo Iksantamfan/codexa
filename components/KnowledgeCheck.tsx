@@ -73,7 +73,12 @@ export default function KnowledgeCheck({
     const result = { score, total: quiz.length, at: new Date().toISOString() };
     saveQuizLocal(pathId, lessonId, result);
     setLastScore({ score, total: quiz.length });
-    saveQuizResultRemote(pathId, lessonId, score, quiz.length).then((ok) =>
+    // Kirim jawaban per soal ke server, skor dihitung di sana. Jangan
+    // kirim skor dari client, karena skor client bisa ditulis tangan.
+    const answers = quiz.map(
+      (q, i) => checked[i] === true && selected[i] === q.answer,
+    );
+    saveQuizResultRemote(pathId, lessonId, answers).then((ok) =>
       setSavedToAccount(ok),
     );
     onQuizDoneRef.current?.(score, quiz.length);

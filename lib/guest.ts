@@ -87,12 +87,23 @@ export async function migrateGuestProgress(): Promise<ProgressState | null> {
     allOk = false;
   }
   if (guestQuiz) {
+    // Kuis tamu hanya menyimpan skor/total, bukan jawaban per soal.
+    // Susun jawaban dari skornya (soal benar di depan) supaya skor dan
+    // total yang dipindah sama persis; detail per soal tamu memang
+    // tidak pernah tercatat.
+    const score = Math.max(
+      0,
+      Math.min(guestQuiz.score, guestQuiz.total),
+    );
+    const answers = Array.from(
+      { length: Math.max(0, guestQuiz.total) },
+      (_, i) => i < score,
+    );
     if (
       !(await saveQuizResultRemote(
         GUEST_LESSON_PATH,
         GUEST_LESSON_ID,
-        guestQuiz.score,
-        guestQuiz.total,
+        answers,
       ))
     ) {
       allOk = false;

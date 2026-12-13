@@ -21,6 +21,7 @@ import { migrateGuestProgress } from "@/lib/guest";
 import { createClient, SUPABASE_CONFIGURED } from "@/lib/supabase/client";
 import {
   loadRemoteProgress,
+  loadRemoteXp,
   saveGoalRemote,
   saveLessonRemote,
 } from "@/lib/supabase/sync";
@@ -70,14 +71,20 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
 
     // Tarik progres dari akun bila sudah masuk, gabung dengan progres lokal.
     const syncFromRemote = () => {
-      loadRemoteProgress().then((remote) => {
-        if (!remote || cancelled) return;
-        setProgress((prev) => {
-          const merged = mergeProgressStates(prev, remote);
-          savedGoalRef.current = merged.goal;
-          return merged;
-        });
-      });
+      Promise.all([loadRemoteProgress(), loadRemoteXp()]).then(
+        ([remote, serverXp]) => {
+          if (!remote || cancelled) return;
+          setProgress((prev) => {
+            const merged = mergeProgressStates(prev, remote);
+            savedGoalRef.current = merged.goal;
+            // XP dari server adalah sumber kebenaran saat sudah masuk:
+            // XP lokal bisa ditulis tangan di perangkat. Saat serverXp
+            // null (belum masuk atau RPC gagal), XP lokal tetap dipakai
+            // sebagai cache offline.
+            return serverXp !== null ? { ...merged, xp: serverXp } : merged;
+          });
+        },
+      );
     };
     // Pindahkan progres tamu ke akun, lalu gabung ke state.
     // Mengembalikan promise supaya pemanggil tahu kapan migrasi selesai.
@@ -194,7 +201,15 @@ export function ProgressProvider({ children }: { children: ReactNode }) {
     const done = !progressRef.current.completed.includes(`${pathId}/${lessonId}`);
     // Simpan ke akun di latar belakang, progres lokal tetap jalan.
     // Saat tamu, panggilan ini tidak melakukan apa-apa.
-    saveLessonRemote(pathId, lessonId, done);
+    saveLessonRemote(pathId, lessonId, done).then((ok) => {
+      if (!ok) return;
+      // XP dihitung ulang dari server supaya tampilan selalu cocok
+      // dengan baris lesson_progress di akun.
+      loadRemoteXp().then((serverXp) => {
+        if (serverXp === null) return;
+        setProgress((prev) => ({ ...prev, xp: serverXp }));
+      });
+    });
     setProgress((prev) =>
       done
         ? markCompletedPure(prev, pathId, lessonId)

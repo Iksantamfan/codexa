@@ -135,73 +135,64 @@ export async function saveLessonRemote(
   const userId = await getUserId();
   if (!userId) return false;
   try {
-    if (!done) {
-      const { error } = await supabase
-        .from("lesson_progress")
-        .delete()
-        .eq("user_id", userId)
-        .eq("path_id", pathId)
-        .eq("lesson_id", lessonId);
-      return !error;
-    }
-
-    // Upsert atomik, bukan select lalu insert: dua tab/perangkat yang
-    // menyimpan pelajaran yang sama tidak bisa membuat baris ganda
-    // (unique user_id, path_id, lesson_id di schema).
-    const { error: lessonError } = await supabase
-      .from("lesson_progress")
-      .upsert(
-        { user_id: userId, path_id: pathId, lesson_id: lessonId },
-        { onConflict: "user_id,path_id,lesson_id" },
-      );
-    if (lessonError) return false;
-
-    // Hitungan harian naik atomik lewat RPC increment_activity_day
-    // (insert ... on conflict do update lessons_done + 1 di server).
-    // Kalau RPC belum diterapkan di Supabase, jatuh ke upsert biasa
-    // dengan lessons_done 1: tidak atomik penuh, tapi tidak pernah
-    // memakai pola baca-lalu-tulis yang kalah balapan.
-    const today = new Date().toISOString().slice(0, 10);
-    const { error: rpcError } = await supabase.rpc(
-      "increment_activity_day",
-      { p_day: today },
+    // Atomik lewat RPC mark_lesson_complete / mark_lesson_incomplete:
+    // baris lesson_progress dan hitungan harian activity_days diubah
+    // bersamaan di server, tidak bisa di-farm dari client. Tidak ada
+    // lagi tulis langsung ke tabel dari client.
+    const { error } = await supabase.rpc(
+      done ? "mark_lesson_complete" : "mark_lesson_incomplete",
+      { p_path_id: pathId, p_lesson_id: lessonId },
     );
-    if (!rpcError) return true;
-    const { error: dayError } = await supabase
-      .from("activity_days")
-      .upsert(
-        { user_id: userId, day: today, lessons_done: 1 },
-        { onConflict: "user_id,day", ignoreDuplicates: true },
-      );
-    return !dayError;
+    return !error;
   } catch {
     // Gagal sinkron: progres lokal sudah tersimpan, coba lagi lain waktu.
     return false;
   }
 }
 
+/** Simpan hasil kuis lewat RPC submit_quiz_answer, satu panggilan per
+ * soal. Skor dihitung server dari jawaban yang tersimpan, client tidak
+ * pernah mengirim skor. Mengembalikan true hanya bila semua jawaban
+ * tersimpan. */
 export async function saveQuizResultRemote(
   pathId: string,
   lessonId: string,
-  score: number,
-  total: number,
+  answers: boolean[],
 ): Promise<boolean> {
   const supabase = getSupabase();
   const userId = await getUserId();
   if (!userId) return false;
+  if (answers.length === 0) return false;
   try {
-    const { error } = await supabase.from("quiz_results").upsert(
-      {
-        user_id: userId,
-        path_id: pathId,
-        lesson_id: lessonId,
-        score,
-        total,
-      },
-      { onConflict: "user_id,path_id,lesson_id" },
-    );
-    return !error;
+    for (let i = 0; i < answers.length; i++) {
+      const { error } = await supabase.rpc("submit_quiz_answer", {
+        p_path_id: pathId,
+        p_lesson_id: lessonId,
+        p_question_index: i,
+        p_correct: answers[i] === true,
+      });
+      if (error) return false;
+    }
+    return true;
   } catch {
     return false;
+  }
+}
+
+/** XP dari server (RPC get_user_xp): 10 XP per pelajaran di
+ * lesson_progress. Null bila belum masuk atau RPC gagal, pemanggil
+ * memakai XP lokal sebagai cache offline. */
+export async function loadRemoteXp(): Promise<number | null> {
+  const supabase = getSupabase();
+  const userId = await getUserId();
+  if (!userId) return null;
+  try {
+    const { data, error } = await supabase.rpc("get_user_xp");
+    if (error) return null;
+    if (typeof data === "number") return data;
+    if (Array.isArray(data) && typeof data[0] === "number") return data[0];
+    return null;
+  } catch {
+    return null;
   }
 }
